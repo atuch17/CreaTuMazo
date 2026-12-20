@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 type TemplateId = 'fantasia' | 'fiesta' | 'minimal' | 'retro' | 'neon' | 'bosque' | 'oceano' | 'dulce';
 type Rarity = 'comun' | 'rara' | 'epica' | 'legendaria';
+type StyleId = 'coleccionable' | 'baraja' | 'explosivo' | 'fiesta' | 'minimal';
+type BackMargin = 'none' | 'thin' | 'wide';
 interface CardData {
   id: string;
   title: string;
@@ -16,26 +18,27 @@ interface CardData {
   backTemplate: TemplateId;
   backImage: string;
   ownBack: boolean;
+  backMargin: BackMargin;
   rarity: Rarity;
   qty: number;
   accent: string;
 }
-interface BackData { text: string; emoji: string; image: string; template: TemplateId; }
+interface BackData { text: string; emoji: string; image: string; template: TemplateId; margin: BackMargin; }
 interface PrintCfg { cols: number; rows: number; gap: number; margin: boolean; cutMarks: boolean; size: 'poker' | 'euro' | 'mini'; }
 
-const TEMPLATES: Record<TemplateId, { name: string; bg: string; panel: string; accent: string; ink: string; soft: string }> = {
-  fantasia: { name: 'Fantasía', bg: 'linear-gradient(160deg,#312e81,#7c3aed 55%,#db2777)', panel: 'rgba(255,255,255,.92)', accent: '#f59e0b', ink: '#1e1b4b', soft: '#ede9fe' },
-  fiesta: { name: 'Fiesta', bg: 'linear-gradient(160deg,#f97316,#ec4899 55%,#8b5cf6)', panel: 'rgba(255,255,255,.94)', accent: '#fde047', ink: '#500724', soft: '#fce7f3' },
-  minimal: { name: 'Minimal', bg: 'linear-gradient(160deg,#f8fafc,#e2e8f0)', panel: '#ffffff', accent: '#0f172a', ink: '#0f172a', soft: '#f1f5f9' },
-  retro: { name: 'Retro', bg: 'linear-gradient(160deg,#78350f,#b45309 55%,#f59e0b)', panel: '#fffbeb', accent: '#92400e', ink: '#451a03', soft: '#fef3c7' },
-  neon: { name: 'Neón', bg: 'linear-gradient(160deg,#020617,#164e63 55%,#22d3ee)', panel: 'rgba(255,255,255,.94)', accent: '#e879f9', ink: '#082f49', soft: '#cffafe' },
-  bosque: { name: 'Bosque', bg: 'linear-gradient(160deg,#052e16,#166534 55%,#65a30d)', panel: '#f0fdf4', accent: '#facc15', ink: '#052e16', soft: '#dcfce7' },
-  oceano: { name: 'Océano', bg: 'linear-gradient(160deg,#0c4a6e,#0284c7 55%,#2dd4bf)', panel: 'rgba(255,255,255,.94)', accent: '#fb7185', ink: '#082f49', soft: '#e0f2fe' },
-  dulce: { name: 'Dulce', bg: 'linear-gradient(160deg,#fdf2f8,#f9a8d4 55%,#c084fc)', panel: '#ffffff', accent: '#db2777', ink: '#500724', soft: '#fce7f3' },
+const TEMPLATES: Record<TemplateId, { name: string; bg: string; flat: string; panel: string; accent: string; ink: string; soft: string }> = {
+  fantasia: { flat: '#6d28d9', name: 'Fantasía', bg: 'linear-gradient(160deg,#312e81,#7c3aed 55%,#db2777)', panel: 'rgba(255,255,255,.92)', accent: '#f59e0b', ink: '#1e1b4b', soft: '#ede9fe' },
+  fiesta: { flat: '#ec4899', name: 'Fiesta', bg: 'linear-gradient(160deg,#f97316,#ec4899 55%,#8b5cf6)', panel: 'rgba(255,255,255,.94)', accent: '#fde047', ink: '#500724', soft: '#fce7f3' },
+  minimal: { flat: '#e2e8f0', name: 'Minimal', bg: 'linear-gradient(160deg,#f8fafc,#e2e8f0)', panel: '#ffffff', accent: '#0f172a', ink: '#0f172a', soft: '#f1f5f9' },
+  retro: { flat: '#b45309', name: 'Retro', bg: 'linear-gradient(160deg,#78350f,#b45309 55%,#f59e0b)', panel: '#fffbeb', accent: '#92400e', ink: '#451a03', soft: '#fef3c7' },
+  neon: { flat: '#0891b2', name: 'Neón', bg: 'linear-gradient(160deg,#020617,#164e63 55%,#22d3ee)', panel: 'rgba(255,255,255,.94)', accent: '#e879f9', ink: '#082f49', soft: '#cffafe' },
+  bosque: { flat: '#15803d', name: 'Bosque', bg: 'linear-gradient(160deg,#052e16,#166534 55%,#65a30d)', panel: '#f0fdf4', accent: '#facc15', ink: '#052e16', soft: '#dcfce7' },
+  oceano: { flat: '#0284c7', name: 'Océano', bg: 'linear-gradient(160deg,#0c4a6e,#0284c7 55%,#2dd4bf)', panel: 'rgba(255,255,255,.94)', accent: '#fb7185', ink: '#082f49', soft: '#e0f2fe' },
+  dulce: { flat: '#f472b6', name: 'Dulce', bg: 'linear-gradient(160deg,#fdf2f8,#f9a8d4 55%,#c084fc)', panel: '#ffffff', accent: '#db2777', ink: '#500724', soft: '#fce7f3' },
 };
 const SIZES = { poker: { name: 'Póker 63×88 mm', w: 63, h: 88 }, euro: { name: 'Euro 59×92 mm', w: 59, h: 92 }, mini: { name: 'Mini 44×68 mm', w: 44, h: 68 } };
 const uid = () => Math.random().toString(36).slice(2, 9);
-const mk = (p: Partial<CardData>): CardData => ({ id: uid(), title: 'Nueva carta', subtitle: 'Tipo', cost: '1', text: 'Escribe aquí el efecto de la carta.', emoji: '🃏', image: '', template: 'fantasia', backText: '', backEmoji: '✨', backTemplate: 'fantasia', backImage: '', ownBack: false, rarity: 'comun', qty: 1, accent: '', ...p });
+const mk = (p: Partial<CardData>): CardData => ({ id: uid(), title: 'Nueva carta', subtitle: 'Tipo', cost: '1', text: 'Escribe aquí el efecto de la carta.', emoji: '🃏', image: '', template: 'fantasia', backText: '', backEmoji: '✨', backTemplate: 'fantasia', backImage: '', ownBack: false, backMargin: 'thin', rarity: 'comun', qty: 1, accent: '', ...p });
 
 const SAMPLE: CardData[] = [
   mk({ title: 'Dragón de la siesta', subtitle: 'Criatura legendaria', cost: '7', emoji: '🐉', text: 'Duerme 20 horas. Si alguien lo despierta, roba 3 cartas y pide perdón.', template: 'fantasia' }),
@@ -48,24 +51,83 @@ const SAMPLE: CardData[] = [
   mk({ title: 'Última croqueta', subtitle: 'Tesoro', cost: '6', emoji: '🍽️', text: 'Todos la miran. Nadie se atreve. Quien la coja gana la partida y el respeto eterno.', template: 'retro' }),
   mk({ title: 'Modo avión', subtitle: 'Hechizo', cost: '3', emoji: '✈️', text: 'Desconectas del mundo 1 turno. Vuelves con 27 notificaciones.', template: 'minimal' }),
 ];
-const SAMPLE_BACK: BackData = { text: 'CreaTuMazo', emoji: '🃏', image: '', template: 'fantasia' };
+const SAMPLE_BACK: BackData = { text: 'CreaTuMazo', emoji: '🃏', image: '', template: 'fantasia', margin: 'thin' };
+const STYLES: Record<StyleId,{name:string;desc:string;icon:string}> = {
+  coleccionable:{name:'Coleccionable',desc:'Coste, rareza y caja de texto',icon:'🐉'},
+  baraja:{name:'Baraja',desc:'Número y palo en las esquinas',icon:'♠️'},
+  explosivo:{name:'Explosivo',desc:'Título enorme y dibujo gigante',icon:'💥'},
+  fiesta:{name:'Fiesta / preguntas',desc:'La pregunta manda',icon:'🎉'},
+  minimal:{name:'Minimal',desc:'Blanco, elegante y con aire',icon:'◐'},
+};
+const BACK_MARGINS: Record<BackMargin,{name:string;mm:number}> = { none:{name:'Sin margen',mm:0}, thin:{name:'Fino',mm:4}, wide:{name:'Ancho',mm:8} };
 const KEY = 'creatumazo:v1';
 
 function load<T>(fallback: T): T {
   try { const raw = localStorage.getItem(KEY); return raw ? { ...fallback, ...JSON.parse(raw) } : fallback; } catch { return fallback; }
 }
 
-const CardFace: React.FC<{ card: CardData; back: BackData; side: 'front' | 'back'; small?: boolean }> = ({ card, back, side, small }) => {
+const CardFace: React.FC<{ card: CardData; back: BackData; side: 'front' | 'back'; small?: boolean; style?: StyleId; deckName?: string }> = ({ card, back, side, small, style = 'coleccionable', deckName }) => {
   const t = TEMPLATES[side === 'back' ? (card.ownBack ? (card.backTemplate ?? card.template) : back.template) : card.template];
   if (side === 'back') {
     const img = card.ownBack ? (card.backImage ?? '') : back.image;
+    const margin: BackMargin = (card.ownBack ? card.backMargin : back.margin) ?? 'thin';
     return (
-      <div className="card-face card-back" style={{ background: t.bg, color: '#fff' }}>
-        {img ? <img className="card-img-full" src={img} alt="" /> : <>
-          <div className="back-frame"><div className="back-emoji">{card.ownBack ? card.backEmoji : back.emoji}</div>
-          <div className="back-title">{card.ownBack ? (card.backText || card.title) : back.text}</div>
-          {!small && <div className="back-sub">hecho en casa con CreaTuMazo</div>}</div>
-        </>}
+      <div className={`card-face card-back back-margin-${margin} back-style-${style}`} style={{ background: t.bg, color: '#fff' }}>
+        <div className="back-mat">
+          {img ? <img className="back-img" src={img} alt="" /> : (
+            <div className="back-frame">
+              <div className="back-emoji">{card.ownBack ? card.backEmoji : back.emoji}</div>
+              <div className="back-title">{card.ownBack ? (card.backText || card.title) : back.text}</div>
+              {!small && <div className="back-sub">hecho en casa con CreaTuMazo</div>}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+  const art = card.image ? <img src={card.image} alt="" /> : <span className="card-emoji">{card.emoji || '🃏'}</span>;
+  if (style === 'baraja') {
+    const red = ['♥️','♦️','♥','♦','🍅'].includes(card.emoji);
+    return (
+      <div className={'card-face style-baraja' + (red ? ' red' : '')}>
+        <div className="corner tl"><strong>{card.cost || 'A'}</strong><span>{card.emoji || '♠️'}</span></div>
+        <div className="baraja-art">{art}</div>
+        <div className="baraja-title">{card.title || 'Sin título'}</div>
+        {card.subtitle && <div className="baraja-sub">{card.subtitle}</div>}
+        <div className="corner br"><strong>{card.cost || 'A'}</strong><span>{card.emoji || '♠️'}</span></div>
+      </div>
+    );
+  }
+  if (style === 'explosivo') {
+    return (
+      <div className="card-face style-explosivo" style={{ background: t.flat }}>
+        {card.subtitle && <div className="boom-kicker">{card.subtitle}</div>}
+        <div className="boom-title">{card.title || '¡BOOM!'}</div>
+        <div className="boom-art">{art}</div>
+        <div className="boom-text">{card.text}</div>
+      </div>
+    );
+  }
+  if (style === 'fiesta') {
+    return (
+      <div className="card-face style-fiesta" style={{ background: t.bg }}>
+        <div className="party-logo">{card.subtitle || deckName || 'CreaTuMazo'}</div>
+        <div className="party-emoji">{card.image ? art : <span>{card.emoji || '🎉'}</span>}</div>
+        <div className="party-question">{card.title || '¿Pregunta?'}</div>
+        {card.text && <div className="party-text">{card.text}</div>}
+        <div className="party-foot">{deckName || 'CreaTuMazo'}</div>
+      </div>
+    );
+  }
+  if (style === 'minimal') {
+    return (
+      <div className="card-face style-minimal">
+        <div className="min-kicker">{card.subtitle || deckName || ''}</div>
+        <div className="min-title">{card.title || 'Sin título'}</div>
+        <div className="min-line" style={{ background: t.flat }} />
+        <div className="min-art">{art}</div>
+        <div className="min-text">{card.text}</div>
+        <div className="min-foot">{deckName || ''}</div>
       </div>
     );
   }
@@ -75,9 +137,7 @@ const CardFace: React.FC<{ card: CardData; back: BackData; side: 'front' | 'back
         <span className="card-title">{card.title || 'Sin título'}</span>
         <span className="card-cost" style={{ background: card.accent || t.accent }}>{card.cost}</span>
       </div>
-      <div className="card-art" style={{ background: t.soft }}>
-        {card.image ? <img src={card.image} alt="" /> : <span className="card-emoji">{card.emoji || '🃏'}</span>}
-      </div>
+      <div className="card-art" style={{ background: t.soft }}>{art}</div>
       <div className="card-type" style={{ background: t.panel }}>{card.subtitle}{card.rarity && card.rarity !== 'comun' ? ' · ' + ({ rara: '★ Rara', epica: '★★ Épica', legendaria: '★★★ Legendaria' } as Record<string,string>)[card.rarity] : ''}</div>
       <div className="card-text" style={{ background: t.panel }}>{card.text}</div>
     </div>
@@ -85,10 +145,11 @@ const CardFace: React.FC<{ card: CardData; back: BackData; side: 'front' | 'back
 };
 
 export default function App() {
-  const saved = useMemo(() => load({ cards: SAMPLE, back: SAMPLE_BACK, deckName: 'Mi primer mazo' }), []);
+  const saved = useMemo(() => load({ cards: SAMPLE, back: SAMPLE_BACK, deckName: 'Mi primer mazo', deckStyle: 'coleccionable' as StyleId }), []);
   const [cards, setCards] = useState<CardData[]>(saved.cards?.length ? saved.cards : SAMPLE);
   const [back, setBack] = useState<BackData>(saved.back ?? SAMPLE_BACK);
   const [deckName, setDeckName] = useState<string>(saved.deckName ?? 'Mi primer mazo');
+  const [deckStyle, setDeckStyle] = useState<StyleId>((saved as any).deckStyle ?? 'coleccionable');
   const [selId, setSelId] = useState<string>(cards[0]?.id ?? '');
   const [flipped, setFlipped] = useState(false);
   const [sheetSide, setSheetSide] = useState<'front' | 'back'>('front');
@@ -110,9 +171,9 @@ export default function App() {
   const card = cards.find(c => c.id === selId) ?? cards[0];
 
   useEffect(() => {
-    try { localStorage.setItem(KEY, JSON.stringify({ cards, back, deckName })); setWarn(''); setSavedAt(new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })); }
+    try { localStorage.setItem(KEY, JSON.stringify({ cards, back, deckName, deckStyle })); setWarn(''); setSavedAt(new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })); }
     catch { setWarn('⚠️ Tu mazo pesa demasiado para guardarlo en el navegador (probablemente una imagen grande). Sigue funcionando, pero al recargar puede perderse.'); }
-  }, [cards, back, deckName]);
+  }, [cards, back, deckName, deckStyle]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2600); return () => clearTimeout(t); }, [toast]);
 
   const patch = (p: Partial<CardData>) => setCards(cs => cs.map(c => c.id === card.id ? { ...c, ...p } : c));
@@ -147,12 +208,12 @@ export default function App() {
   };
 
 
-  const snapshot = () => { historyRef.current.push(JSON.stringify({ cards, back, deckName })); if (historyRef.current.length > 40) historyRef.current.shift(); };
-  const undo = () => { const prev = historyRef.current.pop(); if (!prev) { setToast('Nada que deshacer'); return; } const d = JSON.parse(prev); setCards(d.cards); setBack(d.back); setDeckName(d.deckName); setSelId(d.cards[0]?.id ?? ''); setToast('Deshecho ↩️'); };
-  const exportJson = () => { const blob = new Blob([JSON.stringify({ deckName, cards, back }, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (deckName || 'mazo').replace(/\s+/g, '-') + '.json'; a.click(); URL.revokeObjectURL(a.href); };
-  const importJson = (file: File) => { const r = new FileReader(); r.onload = () => { try { const d = JSON.parse(String(r.result)); if (!Array.isArray(d.cards) || !d.cards.length) throw new Error('sin cartas'); snapshot(); setCards(d.cards.map((c: CardData) => ({ ...mk({}), ...c, id: uid() }))); if (d.back) setBack(d.back); if (d.deckName) setDeckName(d.deckName); setToast('Mazo importado 🎉'); } catch { setToast('Ese archivo no parece un mazo de CreaTuMazo 😬'); } }; r.readAsText(file); };
+  const snapshot = () => { historyRef.current.push(JSON.stringify({ cards, back, deckName, deckStyle })); if (historyRef.current.length > 40) historyRef.current.shift(); };
+  const undo = () => { const prev = historyRef.current.pop(); if (!prev) { setToast('Nada que deshacer'); return; } const d = JSON.parse(prev); setCards(d.cards); setBack(d.back); setDeckName(d.deckName); if (d.deckStyle) setDeckStyle(d.deckStyle); setSelId(d.cards[0]?.id ?? ''); setToast('Deshecho ↩️'); };
+  const exportJson = () => { const blob = new Blob([JSON.stringify({ deckName, deckStyle, cards, back }, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (deckName || 'mazo').replace(/\s+/g, '-') + '.json'; a.click(); URL.revokeObjectURL(a.href); };
+  const importJson = (file: File) => { const r = new FileReader(); r.onload = () => { try { const d = JSON.parse(String(r.result)); if (!Array.isArray(d.cards) || !d.cards.length) throw new Error('sin cartas'); snapshot(); setCards(d.cards.map((c: CardData) => ({ ...mk({}), ...c, id: uid() }))); if (d.back) setBack(d.back); if (d.deckName) setDeckName(d.deckName); if (d.deckStyle) setDeckStyle(d.deckStyle); setToast('Mazo importado 🎉'); } catch { setToast('Ese archivo no parece un mazo de CreaTuMazo 😬'); } }; r.readAsText(file); };
   const shareDeck = async () => {
-    const slim = { deckName, back: { ...back, image: '' }, cards: cards.map(c => ({ ...c, image: '', backImage: '' })) };
+    const slim = { deckName, deckStyle, back: { ...back, image: '' }, cards: cards.map(c => ({ ...c, image: '', backImage: '' })) };
     const code = btoa(unescape(encodeURIComponent(JSON.stringify(slim))));
     const url = location.origin + location.pathname + '#mazo=' + code;
     try { await navigator.clipboard.writeText(url); setToast('Enlace del mazo copiado 🔗 (sin imágenes subidas, para que quepa)'); } catch { setToast('No pude copiar el enlace 😬'); }
@@ -198,7 +259,7 @@ export default function App() {
   };
   useEffect(() => {
     const m = location.hash.match(/#mazo=([A-Za-z0-9+/=]+)/);
-    if (m) { try { const d = JSON.parse(decodeURIComponent(escape(atob(m[1])))); if (Array.isArray(d.cards) && d.cards.length) { setCards(d.cards.map((c: CardData) => ({ ...mk({}), ...c, id: uid() }))); if (d.back) setBack(d.back); if (d.deckName) setDeckName(d.deckName); setToast('Mazo cargado desde el enlace 🔗'); } } catch { /* enlace roto */ } }
+    if (m) { try { const d = JSON.parse(decodeURIComponent(escape(atob(m[1])))); if (Array.isArray(d.cards) && d.cards.length) { setCards(d.cards.map((c: CardData) => ({ ...mk({}), ...c, id: uid() }))); if (d.back) setBack(d.back); if (d.deckName) setDeckName(d.deckName); if (d.deckStyle) setDeckStyle(d.deckStyle); setToast('Mazo cargado desde el enlace 🔗'); } } catch { /* enlace roto */ } }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
@@ -286,9 +347,9 @@ export default function App() {
       doc.restoreGraphicsState();
     };
     // Texto que siempre cabe: reduce la fuente hasta que entra en la caja; si ni así, recorta con …
-    const fitText = (text: string, x: number, y: number, w: number, maxH: number, startSize: number, style: string, align: 'left' | 'center' = 'left') => {
+    const fitText = (text: string, x: number, y: number, w: number, maxH: number, startSize: number, style: string, align: 'left' | 'center' = 'left', fontName = 'helvetica') => {
       let fs = startSize;
-      doc.setFont('helvetica', style);
+      doc.setFont(fontName, style);
       let lines: string[] = [];
       while (fs >= 5) {
         doc.setFontSize(fs);
@@ -308,20 +369,104 @@ export default function App() {
       cardBackground(x, y, t.bg);
       if (side === 'back') {
         const img = c.ownBack ? (c.backImage ?? '') : back.image;
-        if (img) {
-          const png = await cachedCover(img, size.w, size.h, 3);
-          if (png) { doc.addImage(png, 'PNG', x, y, size.w, size.h); return; }
+        const marginMm = BACK_MARGINS[((c.ownBack ? c.backMargin : back.margin) ?? 'thin') as BackMargin].mm;
+        // Patrón de fondo a juego con el estilo, recortado a la carta
+        doc.saveGraphicsState();
+        doc.roundedRect(x, y, size.w, size.h, 3, 3, null as unknown as string); doc.clip();
+        doc.setFillColor(255, 255, 255);
+        if (deckStyle === 'baraja') {
+          doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.25);
+          for (let d = -size.h; d < size.w + size.h; d += 4) { doc.line(x + d, y, x + d + size.h, y + size.h); doc.line(x + d + size.h, y, x + d, y + size.h); }
+        } else if (deckStyle === 'explosivo') {
+          for (let d = -size.h; d < size.w; d += 9) { doc.saveGraphicsState(); doc.setGState(new (doc as any).GState({ opacity: 0.22 })); doc.triangle(x + d, y + size.h, x + d + 5, y + size.h, x + d + size.h, y, 'F'); doc.restoreGraphicsState(); }
+        } else if (deckStyle !== 'minimal') {
+          for (let gy = y + 5; gy < y + size.h; gy += 7) for (let gx = x + 5; gx < x + size.w; gx += 7) doc.circle(gx, gy, 0.45, 'F');
         }
-        doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.6);
-        doc.roundedRect(x + 4, y + 4, size.w - 8, size.h - 8, 3, 3, 'S');
+        doc.restoreGraphicsState();
+        const mx = x + marginMm, my = y + marginMm * (size.h / size.w), mw = size.w - marginMm * 2, mh = size.h - marginMm * 2 * (size.h / size.w);
+        if (img) {
+          const png = await cachedCover(img, mw, mh, marginMm ? 2.5 : 3);
+          if (png) {
+            doc.addImage(png, 'PNG', mx, my, mw, mh);
+            if (marginMm) { doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.7); doc.roundedRect(mx, my, mw, mh, 2.5, 2.5, 'S'); }
+            return;
+          }
+        }
+        doc.setFillColor(0, 0, 0); doc.saveGraphicsState(); doc.setGState(new (doc as any).GState({ opacity: 0.16 }));
+        doc.roundedRect(mx, my, mw, mh, 2.5, 2.5, 'F'); doc.restoreGraphicsState();
+        doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.7);
+        doc.roundedRect(mx, my, mw, mh, 2.5, 2.5, 'S');
         const em = emojiPng(c.ownBack ? c.backEmoji : back.emoji);
-        const emSize = size.w * 0.42;
-        if (em) doc.addImage(em, 'PNG', x + (size.w - emSize) / 2, y + size.h / 2 - emSize * 0.78, emSize, emSize);
+        const emSize = mw * 0.46;
+        if (em) doc.addImage(em, 'PNG', x + (size.w - emSize) / 2, y + size.h / 2 - emSize * 0.82, emSize, emSize);
         doc.setTextColor(255, 255, 255);
-        fitText(c.ownBack ? (c.backText || c.title) : back.text, x + 6, y + size.h / 2 + size.w * 0.22, size.w - 12, size.h * 0.24, Math.max(10, size.w / 4.6), 'bold', 'center');
+        fitText(c.ownBack ? (c.backText || c.title) : back.text, mx + 3, y + size.h / 2 + mw * 0.24, mw - 6, mh * 0.26, Math.max(10, mw / 4.4), 'bold', 'center');
         return;
       }
       const [ir, ig, ib] = hex(t.ink);
+      const flat = hex(t.flat);
+      const artImage = async (ax: number, ay: number, aw: number, ah: number, radius: number, emojiScale = 0.85) => {
+        if (c.image) { const png = await cachedCover(c.image, aw, ah, radius); if (png) { doc.addImage(png, 'PNG', ax, ay, aw, ah); return; } }
+        const em = emojiPng(c.emoji || '🃏'); const emSize = Math.min(aw, ah) * emojiScale;
+        if (em) doc.addImage(em, 'PNG', ax + (aw - emSize) / 2, ay + (ah - emSize) / 2, emSize, emSize);
+      };
+      if (deckStyle === 'baraja') {
+        doc.setFillColor(255, 253, 247); doc.roundedRect(x, y, size.w, size.h, 3, 3, 'F');
+        doc.setDrawColor(214, 211, 205); doc.setLineWidth(0.35); doc.roundedRect(x + 1.6, y + 1.6, size.w - 3.2, size.h - 3.2, 2.4, 2.4, 'S');
+        const red = ['♥️','♦️','♥','♦','🍅'].includes(c.emoji);
+        doc.setTextColor(red ? 185 : 28, red ? 28 : 25, red ? 28 : 23);
+        doc.setFont('times', 'bold'); doc.setFontSize(Math.max(13, size.w / 3.4));
+        doc.text(String(c.cost || 'A'), x + 5.5, y + 9, { align: 'center' });
+        doc.text(String(c.cost || 'A'), x + size.w - 5.5, y + size.h - 4.5, { align: 'center', angle: 180 });
+        const suit = emojiPng(c.emoji || '♠️'); const suitSize = size.w * 0.13;
+        if (suit) { doc.addImage(suit, 'PNG', x + 5.5 - suitSize / 2, y + 10.5, suitSize, suitSize); doc.addImage(suit, 'PNG', x + size.w - 5.5 - suitSize / 2, y + size.h - 10.5 - suitSize, suitSize, suitSize); }
+        await artImage(x + 9, y + 15, size.w - 18, size.h - 34, 2.5, 0.95);
+        doc.setFont('times', 'bold');
+        fitText(c.title || 'Sin título', x + 8, y + size.h - 13, size.w - 16, 7, Math.max(9, size.w / 5.4), 'bold', 'center', 'times');
+        if (c.subtitle) { doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.text(c.subtitle.toUpperCase(), x + size.w / 2, y + size.h - 7.5, { align: 'center' }); }
+        return;
+      }
+      if (deckStyle === 'explosivo') {
+        doc.setFillColor(flat[0], flat[1], flat[2]); doc.roundedRect(x, y, size.w, size.h, 3, 3, 'F');
+        doc.setTextColor(255, 255, 255);
+        if (c.subtitle) { doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.text(c.subtitle.toUpperCase(), x + size.w / 2, y + 8, { align: 'center' }); }
+        fitText((c.title || '¡BOOM!').toUpperCase(), x + 5, y + 17, size.w - 10, size.h * 0.26, Math.max(15, size.w / 3.1), 'bold', 'center');
+        await artImage(x + 7, y + size.h * 0.34, size.w - 14, size.h * 0.40, 3, 0.98);
+        doc.setFillColor(255, 255, 255); doc.roundedRect(x + 5, y + size.h - 19, size.w - 10, 14, 2.5, 2.5, 'F');
+        doc.setTextColor(28, 25, 23);
+        fitText(c.text || '', x + 8, y + size.h - 13.5, size.w - 16, 11, Math.max(8, size.w / 6.4), 'bold', 'center');
+        return;
+      }
+      if (deckStyle === 'fiesta') {
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
+        doc.text((c.subtitle || deckName || 'CREATUMAZO').toUpperCase(), x + size.w / 2, y + 9, { align: 'center' });
+        await artImage(x + size.w * 0.22, y + 13, size.w * 0.56, size.h * 0.24, 3, 0.95);
+        fitText(c.title || '¿Pregunta?', x + 6, y + size.h * 0.50, size.w - 12, size.h * 0.30, Math.max(13, size.w / 3.8), 'bold', 'center');
+        if (c.text) {
+          doc.setFillColor(0, 0, 0); doc.saveGraphicsState(); doc.setGState(new (doc as any).GState({ opacity: 0.28 }));
+          doc.roundedRect(x + 5, y + size.h - 21, size.w - 10, 13, 2.5, 2.5, 'F'); doc.restoreGraphicsState();
+          doc.setTextColor(255, 255, 255);
+          fitText(c.text, x + 8, y + size.h - 15.5, size.w - 16, 10, Math.max(7.5, size.w / 7), 'normal', 'center');
+        }
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(6);
+        doc.text((deckName || 'CreaTuMazo').toUpperCase(), x + size.w / 2, y + size.h - 4.5, { align: 'center' });
+        return;
+      }
+      if (deckStyle === 'minimal') {
+        doc.setFillColor(255, 255, 255); doc.roundedRect(x, y, size.w, size.h, 3, 3, 'F');
+        doc.setTextColor(107, 114, 128); doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5);
+        doc.text((c.subtitle || deckName || '').toUpperCase(), x + size.w / 2, y + 10, { align: 'center' });
+        doc.setTextColor(17, 24, 39); doc.setFont('times', 'normal');
+        fitText(c.title || 'Sin título', x + 7, y + 19, size.w - 14, size.h * 0.18, Math.max(12, size.w / 4.2), 'normal', 'center', 'times');
+        doc.setFillColor(flat[0], flat[1], flat[2]); doc.roundedRect(x + size.w * 0.33, y + size.h * 0.30, size.w * 0.34, 0.9, 0.45, 0.45, 'F');
+        await artImage(x + 8, y + size.h * 0.36, size.w - 16, size.h * 0.36, 2, 0.9);
+        doc.setTextColor(55, 65, 81); doc.setFont('times', 'normal');
+        fitText(c.text || '', x + 8, y + size.h * 0.80, size.w - 16, size.h * 0.14, Math.max(8, size.w / 6.8), 'normal', 'center', 'times');
+        doc.setTextColor(156, 163, 175); doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5);
+        doc.text((deckName || '').toUpperCase(), x + size.w / 2, y + size.h - 5, { align: 'center' });
+        return;
+      }
       const accentHex = c.accent && /^#[0-9a-f]{6}$/i.test(c.accent) ? c.accent : (t.accent.startsWith('#') ? t.accent : '#f59e0b');
       const [ar, ag, ab] = hex(accentHex);
       const pad = 3, innerW = size.w - pad * 2;
@@ -417,11 +562,23 @@ export default function App() {
         <section className="panel editor" aria-label="Editor de cartas">
           <label className="field"><span>Nombre del mazo</span>
             <input value={deckName} onChange={e => setDeckName(e.target.value)} maxLength={60} /></label>
+          <div className="field"><span>Estilo de las cartas</span>
+            <div className="style-grid" role="radiogroup" aria-label="Estilo de las cartas">
+              {(Object.keys(STYLES) as StyleId[]).map(id => (
+                <button key={id} role="radio" aria-checked={deckStyle === id} className={'style-card' + (deckStyle === id ? ' sel' : '')} onClick={() => { setDeckStyle(id); setFlipped(false); }}>
+                  <span className="style-icon">{STYLES[id].icon}</span>
+                  <strong>{STYLES[id].name}</strong>
+                  <small>{STYLES[id].desc}</small>
+                </button>
+              ))}
+            </div>
+            <p className="hint">El estilo cambia el diseño entero de la carta, no solo los colores. Tus textos e imágenes se quedan.</p>
+          </div>
           <label className="field"><span>Buscar carta</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="dragón, pato, croqueta…" /></label>
           <div className="gallery" aria-label="Cartas del mazo">
             {cards.filter(c => (c.title + c.subtitle + c.text).toLowerCase().includes(query.toLowerCase())).map(c => (
               <button key={c.id} className={'thumb' + (c.id === card.id ? ' sel' : '')} onClick={() => { setSelId(c.id); setFlipped(false); }} title={c.title}>
-                <CardFace card={c} back={back} side="front" small />
+                <CardFace card={c} back={back} side="front" small style={deckStyle} deckName={deckName} />
               </button>
             ))}
             <button className="thumb add" onClick={addCard} aria-label="Añadir carta">＋</button>
@@ -449,25 +606,25 @@ export default function App() {
           </div>
           <p className="hint">{cards.length} diseños · {printCards.length} cartas impresas · {sheets} folio{sheets > 1 ? 's' : ''} a doble cara ({sheets * 2} páginas)</p>
 
-          <label className="field"><span>Título</span><input value={card.title} onChange={e => patch({ title: e.target.value })} maxLength={40} /></label>
+          <label className="field"><span>{deckStyle === 'fiesta' ? 'Pregunta' : deckStyle === 'explosivo' ? 'Título enorme' : 'Título'}</span><input value={card.title} onChange={e => patch({ title: e.target.value })} maxLength={40} /></label>
           <div className="row">
-            <label className="field grow"><span>Tipo / subtítulo</span><input value={card.subtitle} onChange={e => patch({ subtitle: e.target.value })} maxLength={40} /></label>
-            <label className="field cost"><span>Coste</span><input value={card.cost} onChange={e => patch({ cost: e.target.value })} maxLength={3} /></label>
-            <label className="field cost"><span>Emoji</span><input value={card.emoji} onChange={e => patch({ emoji: e.target.value })} maxLength={4} /></label>
+            <label className="field grow"><span>{deckStyle === 'baraja' ? 'Palo / familia' : deckStyle === 'fiesta' ? 'Categoría / logo' : deckStyle === 'coleccionable' ? 'Tipo / subtítulo' : 'Etiqueta pequeña'}</span><input value={card.subtitle} onChange={e => patch({ subtitle: e.target.value })} maxLength={40} /></label>
+            {(deckStyle === 'coleccionable' || deckStyle === 'baraja') && <label className="field cost"><span>{deckStyle === 'baraja' ? 'Número' : 'Coste'}</span><input value={card.cost} onChange={e => patch({ cost: e.target.value })} maxLength={3} /></label>}
+            <label className="field cost"><span>{deckStyle === 'baraja' ? 'Palo' : 'Emoji'}</span><input value={card.emoji} onChange={e => patch({ emoji: e.target.value })} maxLength={4} /></label>
           </div>
-          <label className="field"><span>Texto de la carta</span>
+          <label className="field"><span>{deckStyle === 'fiesta' ? 'Aclaración / regla (opcional)' : deckStyle === 'baraja' ? 'Texto (no se ve en baraja clásica)' : 'Texto de la carta'}</span>
             <textarea value={card.text} onChange={e => patch({ text: e.target.value })} rows={3} maxLength={220} /></label>
-          <div className="field"><span>Plantilla</span>
+          <div className="field"><span>{deckStyle === 'coleccionable' ? 'Plantilla' : 'Color'}</span>
             <div className="row wrap">{(Object.keys(TEMPLATES) as TemplateId[]).map(id => (
               <button key={id} className={'chip' + (card.template === id ? ' sel' : '')} style={{ background: TEMPLATES[id].bg }} onClick={() => patch({ template: id })}>{TEMPLATES[id].name}</button>
             ))}</div></div>
           <div className="row">
-            <label className="field grow"><span>Rareza</span>
+            {deckStyle === 'coleccionable' && <label className="field grow"><span>Rareza</span>
               <select value={card.rarity ?? 'comun'} onChange={e => patch({ rarity: e.target.value as Rarity })}>
                 <option value="comun">Común</option><option value="rara">★ Rara</option><option value="epica">★★ Épica</option><option value="legendaria">★★★ Legendaria (brillo holográfico)</option>
-              </select></label>
+              </select></label>}
             <label className="field cost"><span>Copias</span><input type="number" min={1} max={20} value={card.qty ?? 1} onChange={e => patch({ qty: Math.min(20, Math.max(1, Number(e.target.value) || 1)) })} /></label>
-            <label className="field cost"><span>Color coste</span><input type="color" value={card.accent || '#f59e0b'} onChange={e => patch({ accent: e.target.value })} /></label>
+            {deckStyle === 'coleccionable' && <label className="field cost"><span>Color coste</span><input type="color" value={card.accent || '#f59e0b'} onChange={e => patch({ accent: e.target.value })} /></label>}
           </div>
           <label className="field"><span>Fuente del mazo</span>
             <select value={font} onChange={e => setFont(e.target.value)}>
@@ -495,6 +652,14 @@ export default function App() {
               <div className="row wrap">{(Object.keys(TEMPLATES) as TemplateId[]).map(id => (
                 <button key={id} className={'chip' + ((card.backTemplate ?? card.template) === id ? ' sel' : '')} style={{ background: TEMPLATES[id].bg }} onClick={() => patch({ backTemplate: id })}>{TEMPLATES[id].name}</button>
               ))}</div></div>
+            <div className="field"><span>Margen del dorso</span>
+              <div className="row wrap" role="group" aria-label="Margen del dorso propio">
+                {(Object.keys(BACK_MARGINS) as BackMargin[]).map(id => (
+                  <button key={id} className={'btn' + (((card.backMargin ?? 'thin') === id) ? ' primary' : '')} onClick={() => patch({ backMargin: id })}>{BACK_MARGINS[id].name}</button>
+                ))}
+              </div>
+              <p className="hint">Con margen, la imagen queda dentro de un marco como en una baraja de verdad, no pegada a los bordes.</p>
+            </div>
             <div className="row wrap">
               <button className="btn" onClick={() => ownBackFileRef.current?.click()}>🖼️ Imagen para este dorso</button>
               {card.backImage && <button className="btn ghost" onClick={() => patch({ backImage: '' })}>Quitar imagen</button>}
@@ -508,6 +673,14 @@ export default function App() {
             <div className="row wrap">{(Object.keys(TEMPLATES) as TemplateId[]).map(id => (
               <button key={id} className={'chip' + (back.template === id ? ' sel' : '')} style={{ background: TEMPLATES[id].bg }} onClick={() => setBack({ ...back, template: id })}>{TEMPLATES[id].name}</button>
             ))}</div>
+            <div className="field"><span>Margen del dorso</span>
+              <div className="row wrap" role="group" aria-label="Margen del dorso común">
+                {(Object.keys(BACK_MARGINS) as BackMargin[]).map(id => (
+                  <button key={id} className={'btn' + (((back.margin ?? 'thin') === id) ? ' primary' : '')} onClick={() => setBack({ ...back, margin: id })}>{BACK_MARGINS[id].name}</button>
+                ))}
+              </div>
+              <p className="hint">Con margen, la imagen queda dentro de un marco como en una baraja de verdad, no pegada a los bordes.</p>
+            </div>
             <div className="row wrap">
               <button className="btn" onClick={() => backFileRef.current?.click()}>🖼️ Imagen para el dorso común</button>
               {back.image && <button className="btn ghost" onClick={() => setBack({ ...back, image: '' })}>Quitar</button>}
@@ -520,8 +693,8 @@ export default function App() {
           <div className="flip-wrap">
             <button className={'flip' + (flipped ? ' flipped' : '')} onClick={() => setFlipped(f => !f)} aria-label={flipped ? 'Ver el frente de la carta' : 'Girar la carta para ver el dorso'}>
               <span className="flip-inner">
-                <span className="flip-side front"><CardFace card={card} back={back} side="front" /></span>
-                <span className="flip-side backside"><CardFace card={card} back={back} side="back" /></span>
+                <span className="flip-side front"><CardFace card={card} back={back} side="front" style={deckStyle} deckName={deckName} /></span>
+                <span className="flip-side backside"><CardFace card={card} back={back} side="back" style={deckStyle} deckName={deckName} /></span>
               </span>
             </button>
             <p className="hint center">👆 Toca la carta para girarla y ver {flipped ? 'el frente' : 'el dorso'}</p>
@@ -553,7 +726,7 @@ export default function App() {
               const p = posFor(i, sheetSide);
               return (
                 <div key={c.id} className="sheet-card" style={{ left: `${p.x / 210 * 100}%`, top: `${p.y / 297 * 100}%`, width: `${size.w / 210 * 100}%`, height: `${size.h / 297 * 100}%` }}>
-                  <CardFace card={c} back={back} side={sheetSide} small />
+                  <CardFace card={c} back={back} side={sheetSide} small style={deckStyle} deckName={deckName} />
                   {cfg.cutMarks && <span className="cut" aria-hidden="true" />}
                 </div>
               );
@@ -574,8 +747,8 @@ export default function App() {
           <button className="btn ghost present-close" onClick={() => setPresenting(false)}>✕ Salir (Esc)</button>
           <button className={'flip present-card' + (presentFlip ? ' flipped' : '')} onClick={() => setPresentFlip(f => !f)} aria-label="Girar carta">
             <span className="flip-inner">
-              <span className="flip-side front"><CardFace card={cards[presentIdx]} back={back} side="front" /></span>
-              <span className="flip-side backside"><CardFace card={cards[presentIdx]} back={back} side="back" /></span>
+              <span className="flip-side front"><CardFace card={cards[presentIdx]} back={back} side="front" style={deckStyle} deckName={deckName} /></span>
+              <span className="flip-side backside"><CardFace card={cards[presentIdx]} back={back} side="back" style={deckStyle} deckName={deckName} /></span>
             </span>
           </button>
           <div className="row present-nav">

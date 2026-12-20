@@ -96,3 +96,80 @@ background-size:250% 250%;animation:holo 3.2s ease-in-out infinite}
 .present-nav{align-items:center;color:var(--muted)}
 :focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.rarity-epica::after,.rarity-legendaria::after{animation:none}}
+
+/* selector de estilo */
+.style-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:.5rem}
+.style-card{display:flex;flex-direction:column;align-items:flex-start;gap:.15rem;text-align:left;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--text);border-radius:14px;padding:.6rem .7rem;cursor:pointer;transition:.18s}
+.style-card:hover{transform:translateY(-2px);background:rgba(255,255,255,.11)}
+.style-card.sel{border-color:var(--accent);box-shadow:0 0 0 3px rgba(245,158,11,.35);background:rgba(245,158,11,.12)}
+.style-icon{font-size:1.35rem;line-height:1}
+.style-card small{color:var(--muted);font-size:.72rem;line-height:1.25}
+
+/* dorso con marco/margen, como una baraja de verdad */
+.card-back{padding:0}
+.card-back::before{content:"";position:absolute;inset:0;border-radius:16px;pointer-events:none;opacity:.5;
+background-image:radial-gradient(rgba(255,255,255,.55) 1px,transparent 1.6px);background-size:14px 14px}
+.back-style-baraja::before{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.35) 0 1.5px,transparent 1.5px 9px),repeating-linear-gradient(-45deg,rgba(255,255,255,.35) 0 1.5px,transparent 1.5px 9px);background-size:auto;opacity:.55}
+.back-style-explosivo::before{background-image:repeating-linear-gradient(115deg,rgba(255,255,255,.28) 0 10px,transparent 10px 26px);background-size:auto;opacity:.6}
+.back-style-fiesta::before{background-image:radial-gradient(rgba(255,255,255,.8) 2px,transparent 2.8px),radial-gradient(rgba(253,224,71,.8) 2px,transparent 2.8px);background-size:26px 26px,34px 34px;background-position:0 0,12px 16px;opacity:.65}
+.back-style-minimal::before{opacity:.16}
+.back-mat{position:absolute;border:2px solid rgba(255,255,255,.9);border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.14);box-shadow:inset 0 0 0 3px rgba(0,0,0,.12),0 6px 18px rgba(0,0,0,.25)}
+.back-margin-none .back-mat{inset:0;border:none;border-radius:16px;box-shadow:none}
+.back-margin-thin .back-mat{inset:6.5% 7%}
+.back-margin-wide .back-mat{inset:12% 13%}
+.back-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.back-frame{border:none;width:100%;height:100%}
+.sheet-card .back-mat{border-width:1px;border-radius:4px}
+.thumb .back-mat{border-width:1px;border-radius:4px}
+
+/* estilo Baraja */
+.style-baraja{background:#fffdf7;color:#1c1917;border:1px solid #d6d3cd;box-shadow:inset 0 0 0 4px #fffdf7,inset 0 0 0 5px #e7e5e0;font-family:Georgia,"Times New Roman",serif;padding:8%}
+.style-baraja.red{color:#b91c1c}
+.corner{position:absolute;display:flex;flex-direction:column;align-items:center;line-height:1.05;font-size:1.25em}
+.corner strong{font-size:1.25em}
+.corner.tl{top:4.5%;left:6%}
+.corner.br{bottom:4.5%;right:6%;transform:rotate(180deg)}
+.baraja-art{flex:1;display:grid;place-items:center;overflow:hidden;border-radius:10px;margin:12% 8% 2%}
+.baraja-art img{width:100%;height:100%;object-fit:cover;border-radius:10px}
+.baraja-art .card-emoji{font-size:6.2em;filter:none}
+.baraja-title{text-align:center;font-weight:700;font-size:1.02em;line-height:1.15;padding:0 10%}
+.baraja-sub{text-align:center;font-size:.72em;letter-spacing:.14em;text-transform:uppercase;opacity:.65;padding-bottom:6%}
+
+/* estilo Explosivo */
+.style-explosivo{color:#fff;align-items:center;text-align:center;padding:9% 8% 8%;font-family:"Arial Black",system-ui,sans-serif}
+.boom-kicker{font-size:.68em;letter-spacing:.22em;text-transform:uppercase;background:rgba(0,0,0,.28);border-radius:999px;padding:.25em .9em;font-family:system-ui,sans-serif;font-weight:800}
+.boom-title{font-size:1.85em;line-height:1.02;text-transform:uppercase;text-shadow:0 4px 0 rgba(0,0,0,.25);margin-top:.25em;overflow-wrap:anywhere}
+.boom-art{flex:1;display:grid;place-items:center;width:100%;overflow:hidden}
+.boom-art img{width:88%;height:100%;object-fit:cover;border-radius:14px;border:4px solid #fff}
+.boom-art .card-emoji{font-size:7em;filter:drop-shadow(0 10px 0 rgba(0,0,0,.18))}
+.boom-text{background:#fff;color:#1c1917;border-radius:12px;padding:.55em .8em;font-family:system-ui,sans-serif;font-weight:700;font-size:.9em;line-height:1.3;width:100%}
+
+/* estilo Fiesta / preguntas */
+.style-fiesta{color:#fff;align-items:center;text-align:center;padding:8%}
+.party-logo{font-size:.72em;font-weight:900;letter-spacing:.2em;text-transform:uppercase;background:rgba(255,255,255,.22);border-radius:999px;padding:.3em 1em}
+.party-emoji{font-size:3.4em;line-height:1.15;margin-top:.25em}
+.party-emoji img{width:72%;max-height:9em;object-fit:cover;border-radius:14px;border:3px solid rgba(255,255,255,.85)}
+.party-question{flex:1;display:grid;place-items:center;font-size:1.65em;font-weight:900;line-height:1.18;text-shadow:0 3px 14px rgba(0,0,0,.35);overflow-wrap:anywhere}
+.party-text{background:rgba(0,0,0,.28);border-radius:12px;padding:.55em .8em;font-size:.88em;line-height:1.35;width:100%}
+.party-foot{font-size:.68em;letter-spacing:.18em;text-transform:uppercase;opacity:.85;margin-top:.6em}
+
+/* estilo Minimal */
+.style-minimal{background:#fff;color:#111827;padding:10% 9%;font-family:Georgia,"Times New Roman",serif}
+.min-kicker{font-family:system-ui,sans-serif;font-size:.66em;letter-spacing:.26em;text-transform:uppercase;color:#6b7280;text-align:center}
+.min-title{text-align:center;font-size:1.55em;line-height:1.15;margin-top:.35em}
+.min-line{width:34%;height:3px;border-radius:99px;margin:.8em auto}
+.min-art{flex:1;display:grid;place-items:center;overflow:hidden}
+.min-art img{width:100%;height:100%;object-fit:cover;border-radius:8px}
+.min-art .card-emoji{font-size:5em;filter:none}
+.min-text{text-align:center;color:#374151;font-size:.94em;line-height:1.5;padding:.4em 2%}
+.min-foot{text-align:center;font-family:system-ui,sans-serif;font-size:.64em;letter-spacing:.22em;text-transform:uppercase;color:#9ca3af;margin-top:.7em}
+
+/* miniaturas y folio fieles a cada estilo */
+.thumb .card-face{padding:4px}
+.thumb .boom-title{font-size:2.1em}
+.thumb .party-question{font-size:1.9em}
+.thumb .party-text,.thumb .party-foot,.thumb .min-text,.thumb .min-foot,.thumb .baraja-sub{display:none}
+.thumb .baraja-art{margin:16% 6% 0}
+.sheet-card .card-face{padding:3px}
+.sheet-card .style-baraja,.sheet-card .style-explosivo,.sheet-card .style-fiesta,.sheet-card .style-minimal{padding:6%}
+.sheet-card .back-frame{gap:1px}

@@ -30,3 +30,22 @@ npm run build   # producción (dist/, listo para GitHub Pages)
 ```
 
 React + Vite + TypeScript, CSS propio, sin backend. El PDF se genera en el navegador con jsPDF.
+
+## Estilos de carta
+
+El mazo puede vestirse con cinco diseños completos, no solo colores:
+
+- **Coleccionable**: coste, rareza y caja de texto, como las cartas de colección.
+- **Baraja**: número y palo en las esquinas, figura central y fondo claro.
+- **Explosivo**: color plano intenso, título enorme y dibujo gigante.
+- **Fiesta / preguntas**: la pregunta manda, centrada y en grande.
+- **Minimal**: blanco, tipografía elegante y mucho aire.
+
+Al cambiar de estilo, el editor oculta los campos que no aplican (coste, rareza…).
+
+## Dorso con margen
+
+El dorso (común o propio de cada carta) puede llevar **margen sin / fino / ancho**:
+con margen, la imagen queda dentro de un marco con borde y patrón alrededor,
+como en una baraja de verdad, en la vista 3D, en el folio y en el PDF.
+Por defecto viene el margen fino.
