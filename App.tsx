@@ -275,6 +275,9 @@ export default function App() {
   const [deckStyle, setDeckStyle] = useState<StyleId>((saved as any).deckStyle ?? 'coleccionable');
   const [selId, setSelId] = useState<string>(cards[0]?.id ?? '');
   const [flipped, setFlipped] = useState(false);
+  const [tab, setTab] = useState<'front' | 'back'>('front');
+  const showSide = (side: 'front' | 'back') => { setTab(side); setFlipped(side === 'back'); };
+  const toggleFlip = () => showSide(flipped ? 'front' : 'back');
   const [sheetSide, setSheetSide] = useState<'front' | 'back'>('front');
   const [cfg, setCfg] = useState<PrintCfg>({ cols: 3, rows: 3, gap: 4, margin: true, cutMarks: true, size: 'poker' });
   const [toast, setToast] = useState('');
@@ -302,8 +305,8 @@ export default function App() {
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2600); return () => clearTimeout(t); }, [toast]);
 
   const patch = (p: Partial<CardData>) => setCards(cs => cs.map(c => c.id === card.id ? { ...c, ...p } : c));
-  const addCard = () => { const c = mk({ template: card?.template ?? 'fantasia' }); setCards(cs => [...cs, c]); setSelId(c.id); setFlipped(false); };
-  const dupCard = () => { const c = { ...card, id: uid(), title: card.title + ' (copia)' }; setCards(cs => [...cs, c]); setSelId(c.id); };
+  const addCard = () => { const c = mk({ template: card?.template ?? 'fantasia' }); setCards(cs => [...cs, c]); setSelId(c.id); showSide('front'); };
+  const dupCard = () => { const c = { ...card, id: uid(), title: card.title + ' (copia)' }; setCards(cs => [...cs, c]); setSelId(c.id); showSide('front'); };
   const delCard = () => { if (cards.length <= 1) return; snapshot(); const rest = cards.filter(c => c.id !== card.id); setCards(rest); setSelId(rest[0].id); };
   const move = (dir: -1 | 1) => {
     const i = cards.findIndex(c => c.id === card.id); const j = i + dir;
@@ -351,14 +354,14 @@ export default function App() {
       { title: 'Dragón becario', subtitle: 'Criatura', cost: '4', emoji: '🐲', text: 'Escupe fuego y hace fotocopias. Cobra en experiencia.', template: 'fantasia', rarity: 'rara' },
       { title: 'Pato con gafas', subtitle: 'Criatura elegante', cost: '5', emoji: '🦆', text: 'Su cuac suena en estéreo. Los demás patos le siguen.', template: 'neon', rarity: 'epica' },
     ];
-    snapshot(); const c = mk(ideas[Math.floor(Math.random() * ideas.length)]); setCards(cs => [...cs, c]); setSelId(c.id); setToast('Carta sorpresa creada 🎲');
+    snapshot(); const c = mk(ideas[Math.floor(Math.random() * ideas.length)]); setCards(cs => [...cs, c]); setSelId(c.id); showSide('front'); setToast('Carta sorpresa creada 🎲');
   };
   const loadDeck = (name: string, style: StyleId, newBack: BackData, newCards: Array<Partial<CardData>>, label: string) => {
     if (!window.confirm('La plantilla «' + label + '» sustituirá tu mazo actual (' + cards.length + ' cartas). Podrás deshacerlo con Ctrl+Z. ¿Seguir?')) return;
     snapshot();
     const cs = newCards.map(c => mk({ ...c, id: uid() }));
     setCards(cs); setBack({ ...newBack }); setDeckName(name); setDeckStyle(style);
-    setSelId(cs[0]?.id ?? ''); setFlipped(false); setQuery('');
+    setSelId(cs[0]?.id ?? ''); showSide('front'); setQuery('');
     setToast('Plantilla «' + label + '» cargada 🎉 Ahora cambia textos e imágenes a tu gusto.');
   };
   const saveAsTemplate = () => {
@@ -412,12 +415,12 @@ export default function App() {
       const tag = (e.target as HTMLElement)?.tagName;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (e.key === 'f' || e.key === 'F') setFlipped(f => !f);
+      if (e.key === 'f' || e.key === 'F') toggleFlip();
       if (e.key === 'n' || e.key === 'N') addCard();
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         if (e.altKey) { move(e.key === 'ArrowRight' ? 1 : -1); return; }
         const i = cards.findIndex(c => c.id === selId); const j = (i + (e.key === 'ArrowRight' ? 1 : -1) + cards.length) % cards.length;
-        setSelId(cards[j].id); setFlipped(false);
+        setSelId(cards[j].id); showSide('front');
       }
       if (e.key === 'Escape') setPresenting(false);
     };
@@ -756,13 +759,11 @@ export default function App() {
       <header className="top">
         <div>
           <h1>🃏 CreaTuMazo</h1>
-          <p>Diseña tu juego de cartas, gíralo en 3D e imprímelo en casa.</p>
+          <p>Diseña, gira e imprime tu juego de cartas.</p>
         </div>
         <div className="top-actions">
           <button className="btn ghost" onClick={undo} title="Ctrl+Z">↩️ Deshacer</button>
-          <button className="btn ghost" onClick={() => { setPresentIdx(Math.max(0, cards.findIndex(c => c.id === card.id))); setPresentFlip(false); setPresenting(true); }}>▶️ Presentar mazo</button>
-          <button className="btn ghost" onClick={share}>Compartir</button>
-          <button className="btn primary" onClick={exportPdf} disabled={!fits}>⬇️ Descargar PDF para imprimir</button>
+          <button className="btn ghost" onClick={() => { setPresentIdx(Math.max(0, cards.findIndex(c => c.id === card.id))); setPresentFlip(false); setPresenting(true); }}>▶️ Presentar</button>
         </div>
       </header>
       {warn && <div className="warn">{warn}</div>}
@@ -770,82 +771,31 @@ export default function App() {
 
       <main className="layout">
         <section className="panel editor" aria-label="Editor de cartas">
-          <label className="field"><span>Nombre del mazo</span>
+          <label className="field deck-name"><span>Nombre del mazo</span>
             <input value={deckName} onChange={e => setDeckName(e.target.value)} maxLength={60} /></label>
-          <div className="field"><span>Estilo de las cartas</span>
-            <div className="style-grid" role="radiogroup" aria-label="Estilo de las cartas">
-              {(Object.keys(STYLES) as StyleId[]).map(id => (
-                <button key={id} role="radio" aria-checked={deckStyle === id} className={'style-card' + (deckStyle === id ? ' sel' : '')} onClick={() => { setDeckStyle(id); setFlipped(false); }}>
-                  <span className="style-icon">{STYLES[id].icon}</span>
-                  <strong>{STYLES[id].name}</strong>
-                  <small>{STYLES[id].desc}</small>
-                </button>
-              ))}
-            </div>
-            <p className="hint">El estilo cambia el diseño entero de la carta, no solo los colores. Tus textos e imágenes se quedan.</p>
-          </div>
-          <div className="field"><span>Empezar desde una plantilla</span>
-            <div className="style-grid" aria-label="Plantillas de mazo listas para editar">
-              {DECK_TEMPLATES.map(tpl => (
-                <button key={tpl.id} className="style-card" onClick={() => loadDeck(tpl.deckName, tpl.style, tpl.back, tpl.cards, tpl.name)}>
-                  <span className="style-icon">{tpl.icon}</span>
-                  <strong>{tpl.name}</strong>
-                  <small>{tpl.desc} · {tpl.cards.reduce((n, c) => n + (c.qty ?? 1), 0)} cartas</small>
-                </button>
-              ))}
-            </div>
-            <p className="hint">Mazos completos y listos para imprimir: cárgalos y cambia solo los textos e imágenes que quieras. Sustituyen tu mazo actual, pero puedes deshacer con Ctrl+Z.</p>
-            {userTemplates.length > 0 && (
-              <div className="user-templates" aria-label="Tus plantillas guardadas">
-                <p className="hint"><strong>Tus plantillas guardadas:</strong></p>
-                {userTemplates.map(tpl => (
-                  <div key={tpl.id} className="row wrap user-template">
-                    <span>📌 {tpl.name} <small>({tpl.cards.length} cartas · {STYLES[tpl.style]?.name ?? tpl.style})</small></span>
-                    <button className="btn" onClick={() => loadDeck(tpl.deckName, tpl.style, tpl.back, tpl.cards, tpl.name)}>Cargar</button>
-                    <button className="btn ghost danger" onClick={() => deleteUserTemplate(tpl.id)} aria-label={'Borrar plantilla ' + tpl.name}>Borrar</button>
-                  </div>
-                ))}
-              </div>
-            )}
-            <div className="row wrap">
-              <label className="field grow"><span>Guardar mi mazo como plantilla</span>
-                <input value={templateName} onChange={e => setTemplateName(e.target.value)} placeholder={deckName} maxLength={50} /></label>
-              <button className="btn" onClick={saveAsTemplate}>📌 Guardar plantilla</button>
-            </div>
-            <p className="hint">Se guarda en este navegador para reutilizarla cuando quieras, sin cuentas.</p>
-          </div>
-          <label className="field"><span>Buscar carta</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="dragón, pato, croqueta…" /></label>
+          <p className="deck-meta">{cards.length} diseños · {printCards.length} cartas · {sheets} folio{sheets > 1 ? 's' : ''} a doble cara</p>
+          {cards.length > 12 && <label className="field"><span>Buscar carta</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="dragón, pato, croqueta…" /></label>}
           <div className="gallery" aria-label="Cartas del mazo">
             {cards.filter(c => (c.title + c.subtitle + c.text).toLowerCase().includes(query.toLowerCase())).map(c => (
-              <button key={c.id} className={'thumb' + (c.id === card.id ? ' sel' : '')} onClick={() => { setSelId(c.id); setFlipped(false); }} title={c.title}>
+              <button key={c.id} className={'thumb' + (c.id === card.id ? ' sel' : '')} onClick={() => { setSelId(c.id); showSide('front'); }} title={c.title}>
                 <CardFace card={c} back={back} side="front" small style={deckStyle} deckName={deckName} />
               </button>
             ))}
             <button className="thumb add" onClick={addCard} aria-label="Añadir carta">＋</button>
           </div>
-          <div className="row wrap">
+          <div className="row wrap card-actions">
             <button className="btn" onClick={addCard}>＋ Añadir</button>
             <button className="btn" onClick={dupCard}>⧉ Duplicar</button>
+            <button className="btn" onClick={randomCard} title="Carta sorpresa">🎲 Sorpresa</button>
             <button className="btn danger" onClick={delCard} disabled={cards.length <= 1}>🗑 Borrar</button>
           </div>
-          <div className="row wrap">
-            <button className="btn" onClick={randomCard}>🎲 Carta sorpresa</button>
-          </div>
-          <div className="save-box">
-            <p>💾 <strong>Tu mazo se guarda solo en este navegador</strong>{savedAt ? ' (última vez a las ' + savedAt + ')' : ''}. Si cambias de móvil u ordenador, o quieres rescatarlo otro día, cópiate el enlace:</p>
-            <button className="btn" onClick={shareDeck}>🔗 Guardar para otro día / compartir</button>
-            <p className="hint">El enlace lleva tu mazo dentro (sin las imágenes que hayas subido, para que quepa). Ábrelo en cualquier dispositivo y seguirás donde lo dejaste.</p>
-            <details className="more">
-              <summary>Más opciones</summary>
-              <div className="row wrap">
-                <button className="btn ghost" onClick={exportJson}>⬇️ Descargar copia del mazo</button>
-                <button className="btn ghost" onClick={() => importRef.current?.click()}>⬆️ Cargar una copia</button>
-                <input ref={importRef} type="file" accept="application/json" hidden onChange={e => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = ''; }} />
-              </div>
-            </details>
-          </div>
-          <p className="hint">{cards.length} diseños · {printCards.length} cartas impresas · {sheets} folio{sheets > 1 ? 's' : ''} a doble cara ({sheets * 2} páginas)</p>
 
+          <div className="tabs" role="tablist" aria-label="Cara de la carta que estás editando">
+            <button role="tab" aria-selected={tab === 'front'} className={'tab' + (tab === 'front' ? ' sel' : '')} onClick={() => showSide('front')}>🃏 Frente</button>
+            <button role="tab" aria-selected={tab === 'back'} className={'tab' + (tab === 'back' ? ' sel' : '')} onClick={() => showSide('back')}>🎴 Dorso{card.ownBack ? ' · propio' : ''}</button>
+          </div>
+          {tab === 'front' ? (
+            <div role="tabpanel" aria-label="Editar el frente de la carta">
           <label className="field"><span>{deckStyle === 'fiesta' ? 'Pregunta' : deckStyle === 'explosivo' ? 'Título enorme' : deckStyle === 'cromos' ? 'Nombre del jugador' : deckStyle === 'colores' ? 'Nombre de la carta (para encontrarla)' : 'Título'}</span><input value={card.title} onChange={e => patch({ title: e.target.value })} maxLength={40} /></label>
           <div className="row">
             {deckStyle !== 'colores' && <label className="field grow"><span>{deckStyle === 'baraja' ? 'Palo / familia' : deckStyle === 'fiesta' ? 'Categoría / logo' : deckStyle === 'cromos' ? 'Equipo / club' : deckStyle === 'coleccionable' ? 'Tipo / subtítulo' : 'Etiqueta pequeña'}</span><input value={card.subtitle} onChange={e => patch({ subtitle: e.target.value })} maxLength={40} /></label>}
@@ -891,18 +841,16 @@ export default function App() {
             <label className="field cost"><span>Copias</span><input type="number" min={1} max={20} value={card.qty ?? 1} onChange={e => patch({ qty: Math.min(20, Math.max(1, Number(e.target.value) || 1)) })} /></label>
             {deckStyle === 'coleccionable' && <label className="field cost"><span>Color coste</span><input type="color" value={card.accent || '#f59e0b'} onChange={e => patch({ accent: e.target.value })} /></label>}
           </div>
-          <label className="field"><span>Fuente del mazo</span>
-            <select value={font} onChange={e => setFont(e.target.value)}>
-              <option value="system">Moderna</option><option value="serif">Clásica (serif)</option><option value="round">Redonda y divertida</option><option value="mono">Máquina de escribir</option>
-            </select></label>
           <div className="row wrap">
             <button className="btn" onClick={() => fileRef.current?.click()}>🖼️ Subir imagen a la carta</button>
             {card.image && <button className="btn ghost" onClick={() => patch({ image: '' })}>Quitar imagen</button>}
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; if (f) readImage(f, url => patch({ image: url })); e.target.value = ''; }} />
           </div>
 
-          <h2>Dorso de las cartas</h2>
-          <p className="hint">Por defecto todas las cartas comparten el mismo dorso, como en una baraja de verdad. Pero si quieres, cada carta puede llevar el suyo: el folio, el PDF y el giro respetan el dorso de cada carta.</p>
+            </div>
+          ) : (
+            <div role="tabpanel" aria-label="Editar el dorso de la carta">
+              <p className="hint">Todas comparten dorso, como una baraja. O dale a esta carta el suyo:</p>
           <div className="row wrap" role="group" aria-label="Tipo de dorso de esta carta">
             <button className={'btn' + (!card.ownBack ? ' primary' : '')} onClick={() => patch({ ownBack: false })}>Usar dorso común</button>
             <button className={'btn' + (card.ownBack ? ' primary' : '')} onClick={() => patch({ ownBack: true, backTemplate: card.backTemplate ?? card.template })}>Dorso propio para esta carta</button>
@@ -923,7 +871,7 @@ export default function App() {
                   <button key={id} className={'btn' + (((card.backMargin ?? 'thin') === id) ? ' primary' : '')} onClick={() => patch({ backMargin: id })}>{BACK_MARGINS[id].name}</button>
                 ))}
               </div>
-              <p className="hint">Con margen, la imagen queda dentro de un marco como en una baraja de verdad, no pegada a los bordes.</p>
+              <p className="hint">Con margen, la imagen queda enmarcada como en una baraja.</p>
             </div>
             <div className="row wrap">
               <button className="btn" onClick={() => ownBackFileRef.current?.click()}>🖼️ Imagen para este dorso</button>
@@ -944,7 +892,7 @@ export default function App() {
                   <button key={id} className={'btn' + (((back.margin ?? 'thin') === id) ? ' primary' : '')} onClick={() => setBack({ ...back, margin: id })}>{BACK_MARGINS[id].name}</button>
                 ))}
               </div>
-              <p className="hint">Con margen, la imagen queda dentro de un marco como en una baraja de verdad, no pegada a los bordes.</p>
+              <p className="hint">Con margen, la imagen queda enmarcada como en una baraja.</p>
             </div>
             <div className="row wrap">
               <button className="btn" onClick={() => backFileRef.current?.click()}>🖼️ Imagen para el dorso común</button>
@@ -952,20 +900,95 @@ export default function App() {
               <input ref={backFileRef} type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; if (f) readImage(f, url => setBack({ ...back, image: url })); e.target.value = ''; }} />
             </div>
           </>)}
+            </div>
+          )}
+
+          <details className="section">
+            <summary><span>🎨 Estilo y plantillas</span><small>{STYLES[deckStyle].name}</small></summary>
+            <div className="section-body">
+          <div className="field"><span>Estilo de las cartas</span>
+            <div className="style-grid" role="radiogroup" aria-label="Estilo de las cartas">
+              {(Object.keys(STYLES) as StyleId[]).map(id => (
+                <button key={id} role="radio" aria-checked={deckStyle === id} className={'style-card' + (deckStyle === id ? ' sel' : '')} onClick={() => { setDeckStyle(id); showSide('front'); }}>
+                  <span className="style-icon">{STYLES[id].icon}</span>
+                  <strong>{STYLES[id].name}</strong>
+                  <small>{STYLES[id].desc}</small>
+                </button>
+              ))}
+            </div>
+            
+          </div>
+          <div className="field"><span>Empezar desde una plantilla</span>
+            <div className="style-grid" aria-label="Plantillas de mazo listas para editar">
+              {DECK_TEMPLATES.map(tpl => (
+                <button key={tpl.id} className="style-card" onClick={() => loadDeck(tpl.deckName, tpl.style, tpl.back, tpl.cards, tpl.name)}>
+                  <span className="style-icon">{tpl.icon}</span>
+                  <strong>{tpl.name}</strong>
+                  <small>{tpl.desc} · {tpl.cards.reduce((n, c) => n + (c.qty ?? 1), 0)} cartas</small>
+                </button>
+              ))}
+            </div>
+            <p className="hint">Carga un mazo completo y cambia solo lo que quieras. Puedes deshacer con Ctrl+Z.</p>
+            {userTemplates.length > 0 && (
+              <div className="user-templates" aria-label="Tus plantillas guardadas">
+                <p className="hint"><strong>Tus plantillas guardadas:</strong></p>
+                {userTemplates.map(tpl => (
+                  <div key={tpl.id} className="row wrap user-template">
+                    <span>📌 {tpl.name} <small>({tpl.cards.length} cartas · {STYLES[tpl.style]?.name ?? tpl.style})</small></span>
+                    <button className="btn" onClick={() => loadDeck(tpl.deckName, tpl.style, tpl.back, tpl.cards, tpl.name)}>Cargar</button>
+                    <button className="btn ghost danger" onClick={() => deleteUserTemplate(tpl.id)} aria-label={'Borrar plantilla ' + tpl.name}>Borrar</button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="row wrap">
+              <label className="field grow"><span>Guardar mi mazo como plantilla</span>
+                <input value={templateName} onChange={e => setTemplateName(e.target.value)} placeholder={deckName} maxLength={50} /></label>
+              <button className="btn" onClick={saveAsTemplate}>📌 Guardar plantilla</button>
+            </div>
+            
+          </div>
+              <label className="field"><span>Fuente del mazo</span>
+                <select value={font} onChange={e => setFont(e.target.value)}>
+                  <option value="system">Moderna</option><option value="serif">Clásica (serif)</option><option value="round">Redonda y divertida</option><option value="mono">Máquina de escribir</option>
+                </select></label>
+            </div>
+          </details>
+
+          <details className="section">
+            <summary><span>💾 Guardar y compartir</span><small>{savedAt ? 'guardado ' + savedAt : 'automático'}</small></summary>
+            <div className="section-body">
+          <div className="save-inner">
+            <p>💾 <strong>Se guarda solo en este navegador</strong>{savedAt ? ' (última vez a las ' + savedAt + ')' : ''}. Para otro dispositivo u otro día, cópiate el enlace:</p>
+            <button className="btn" onClick={shareDeck}>🔗 Guardar para otro día / compartir</button>
+            <p className="hint">El enlace lleva el mazo dentro (sin imágenes subidas).</p>
+<div className="row wrap">
+                <button className="btn ghost" onClick={exportJson}>⬇️ Descargar copia del mazo</button>
+                <button className="btn ghost" onClick={() => importRef.current?.click()}>⬆️ Cargar una copia</button>
+                <input ref={importRef} type="file" accept="application/json" hidden onChange={e => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = ''; }} />
+                <button className="btn ghost" onClick={share}>📣 Compartir CreaTuMazo</button>
+              </div>
+          </div>
+            </div>
+          </details>
         </section>
 
-        <section className="panel stage" aria-label="Vista 3D y folio">
+        <section className="panel stage" aria-label="Vista 3D e impresión">
           <div className="flip-wrap">
-            <button className={'flip' + (flipped ? ' flipped' : '')} onClick={() => setFlipped(f => !f)} aria-label={flipped ? 'Ver el frente de la carta' : 'Girar la carta para ver el dorso'}>
+            <button className={'flip' + (flipped ? ' flipped' : '')} onClick={toggleFlip} aria-label={flipped ? 'Ver el frente de la carta' : 'Girar la carta para ver el dorso'}>
               <span className="flip-inner">
                 <span className="flip-side front"><CardFace card={card} back={back} side="front" style={deckStyle} deckName={deckName} /></span>
                 <span className="flip-side backside"><CardFace card={card} back={back} side="back" style={deckStyle} deckName={deckName} /></span>
               </span>
             </button>
-            <p className="hint center">👆 Toca la carta para girarla y ver {flipped ? 'el frente' : 'el dorso'}</p>
+            <p className="hint center">{flipped ? '🎴 Estás editando el dorso · toca para volver' : '👆 Toca la carta para ver el dorso'}</p>
           </div>
+          {!fits && <div className="warn">⚠️ Las cartas no caben en el A4 con ese tamaño y hueco. Ajusta «Folio e impresión».</div>}
+          <button className="btn primary big" onClick={exportPdf} disabled={!fits}>⬇️ Descargar PDF para imprimir ({sheets * 2} páginas)</button>
 
-          <h2>Tu folio A4</h2>
+          <details className="section">
+            <summary><span>🖨️ Folio e impresión</span><small>{perSheet} por folio · {size.name.split(' ')[0]}</small></summary>
+            <div className="section-body">
           <div className="controls">
             <label className="field"><span>Cartas por folio</span>
               <select value={`${cfg.cols}x${cfg.rows}`} onChange={e => { const [c, r] = e.target.value.split('x').map(Number); setCfg({ ...cfg, cols: c, rows: r }); }}>
@@ -985,7 +1008,6 @@ export default function App() {
               <button className={'btn' + (sheetSide === 'back' ? ' primary' : '')} onClick={() => setSheetSide('back')}>Dorso (espejado)</button>
             </div>
           </div>
-          {!fits && <div className="warn">⚠️ Con ese tamaño y hueco, las cartas no caben en un A4. Reduce el hueco, el tamaño o las cartas por folio.</div>}
           <div className="sheet" aria-label={`Vista previa del folio, ${sheetSide === 'front' ? 'frente' : 'dorso'}`}>
             {sheetCards.map((c, i) => {
               const p = posFor(i, sheetSide);
@@ -997,14 +1019,16 @@ export default function App() {
               );
             })}
           </div>
-          <p className="hint">🖨️ Al imprimir el PDF: <strong>doble cara, girando por el borde largo, tamaño real (100%)</strong>. El dorso ya va espejado para que cada dorso caiga detrás de su carta. Recorta por las marcas… ¡y a jugar!</p>
+          <p className="hint">🖨️ Imprime a <strong>doble cara, borde largo, 100%</strong>. El dorso ya va espejado para caer detrás de su carta.</p>
           <div className="row wrap">
             <button className="btn ghost" onClick={alignmentPdf}>🎯 Test de alineación</button>
             <button className="btn ghost" onClick={tuckBoxPdf}>📦 Caja para el mazo</button>
             <label className="field cost"><span>€/folio</span><input type="number" step="0.01" min={0} value={paperPrice} onChange={e => setPaperPrice(Number(e.target.value) || 0)} /></label>
           </div>
-          <p className="hint">🧾 Necesitas {sheets} folio{sheets > 1 ? 's' : ''} A4 (mejor cartulina de 250-300 g). Coste aprox. en papel: {(sheets * paperPrice).toFixed(2).replace('.', ',')} €. Atajos: clic en una miniatura para cambiar de carta · ←/→ también · Alt+←/→ reordenar · F girar · N nueva · Ctrl+Z deshacer.</p>
-          <button className="btn primary big" onClick={exportPdf} disabled={!fits}>⬇️ Descargar PDF ({sheets * 2} páginas: frente y dorso)</button>
+          <p className="hint">🧾 {sheets} folio{sheets > 1 ? 's' : ''} A4, mejor cartulina 250-300 g · papel ≈ {(sheets * paperPrice).toFixed(2).replace('.', ',')} €</p>
+              <p className="hint">Atajos: ←/→ cambiar de carta · Alt+←/→ reordenar · F girar · N nueva · Ctrl+Z deshacer.</p>
+            </div>
+          </details>
         </section>
       </main>
       {presenting && cards[presentIdx] && (

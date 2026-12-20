@@ -215,3 +215,31 @@ background-image:radial-gradient(rgba(255,255,255,.55) 1px,transparent 1.6px);ba
 .thumb .cromo-stats{font-size:1.15em;padding:.4em .6em}
 .sheet-card .style-colores{padding:0}
 .sheet-card .style-cromos{padding:6%}
+
+/* interfaz simplificada: pestañas Frente/Dorso y secciones plegables */
+.deck-name{margin-top:0}
+.deck-meta{color:var(--muted);font-size:.85rem;margin:.1rem 0 .4rem}
+.card-actions{margin:.4rem 0 .2rem}
+.card-actions .btn{flex:1 1 auto;padding:.55rem .6rem}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:rgba(0,0,0,.32);border:1px solid var(--line);border-radius:16px;padding:4px;margin:.9rem 0 .4rem}
+.tab{border:none;background:transparent;color:var(--muted);border-radius:12px;padding:.85rem .5rem;font:inherit;font-size:1.05rem;font-weight:750;cursor:pointer;transition:.2s;min-height:3.2rem}
+.tab:hover{color:var(--text)}
+.tab.sel{background:linear-gradient(92deg,#7c3aed,#db2777);color:#fff;box-shadow:0 8px 22px rgba(219,39,119,.35)}
+.section{border:1px solid var(--line);border-radius:16px;margin-top:.8rem;background:rgba(255,255,255,.03)}
+.section summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:.6rem;padding:.95rem 1rem;font-weight:750;min-height:3.4rem;border-radius:16px}
+.section summary::-webkit-details-marker{display:none}
+.section summary small{margin-left:auto;color:var(--muted);font-weight:550;font-size:.85rem;text-align:right}
+.section summary::after{content:"›";font-size:1.4rem;line-height:1;color:var(--muted);transition:transform .2s}
+.section[open ] summary::after{transform:rotate(90deg)}
+.section summary:hover{background:rgba(255,255,255,.05)}
+.section-body{padding:.2rem 1rem 1rem;border-top:1px solid var(--line)}
+.save-inner p{margin:.5rem 0 .6rem;color:var(--muted);font-size:.92rem}
+.save-inner .hint{margin-top:.6rem}
+@media(min-width:901px){.stage{position:sticky;top:1rem}}
+@media(max-width:900px){
+  .stage{order:-1}
+  .flip{width:min(260px,78vw)}
+  .top-actions .btn{padding:.55rem .85rem}
+  .section summary{padding:1.05rem 1rem}
+}
+@media(prefers-reduced-motion:reduce){.tab,.section summary::after{transition:none}}

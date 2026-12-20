@@ -4,6 +4,14 @@ Diseña tu propio juego de cartas en el navegador, míralo girando en 3D e impr�
 
 **Web:** https://atuch17.github.io/CreaTuMazo/
 
+## Interfaz simple
+
+Al entrar solo ves lo esencial: la carta grande, las miniaturas, el editor básico
+y el botón de PDF. El editor tiene pestañas **Frente / Dorso** (al cambiar, la
+carta gira sola; tocar la carta también sincroniza la pestaña) y lo avanzado vive
+en tres secciones plegables cerradas: **Estilo y plantillas**, **Folio e
+impresión** y **Guardar y compartir**.
+
 ## Qué puedes hacer
 
 - Crear cartas con título, tipo, coste, texto, emoji o tu propia imagen.
