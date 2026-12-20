@@ -33,13 +33,17 @@ React + Vite + TypeScript, CSS propio, sin backend. El PDF se genera en el naveg
 
 ## Estilos de carta
 
-El mazo puede vestirse con cinco diseños completos, no solo colores:
+El mazo puede vestirse con siete diseños completos, no solo colores:
 
 - **Coleccionable**: coste, rareza y caja de texto, como las cartas de colección.
 - **Baraja**: número y palo en las esquinas, figura central y fondo claro.
 - **Explosivo**: color plano intenso, título enorme y dibujo gigante.
 - **Fiesta / preguntas**: la pregunta manda, centrada y en grande.
 - **Minimal**: blanco, tipografía elegante y mucho aire.
+- **Colores**: fondo de color vivo, óvalo blanco diagonal con el número o símbolo
+  enorme, esquinas y acción opcional abajo (salta turno, +2, comodín…).
+- **Cromos**: valoración y posición arriba a la izquierda, bandera/escudo, foto o
+  emoji central, nombre en banda y 6 estadísticas (RIT, TIR, PAS, REG, DEF, FIS).
 
 Al cambiar de estilo, el editor oculta los campos que no aplican (coste, rareza…).
 
@@ -49,3 +53,15 @@ El dorso (común o propio de cada carta) puede llevar **margen sin / fino / anch
 con margen, la imagen queda dentro de un marco con borde y patrón alrededor,
 como en una baraja de verdad, en la vista 3D, en el folio y en el PDF.
 Por defecto viene el margen fino.
+
+## Plantillas de mazo reutilizables
+
+«Empezar desde una plantilla» carga mazos completos listos para editar e imprimir:
+**Colores** (números y acciones en 4 colores, con comodines), **Baraja reducida**
+(32 cartas), **Cromos de fútbol** (jugadores inventados), **Mazo explosivo** y
+**Preguntas de fiesta**. Cargar una sustituye tu mazo actual, con aviso previo y
+deshacer disponible (Ctrl+Z). También puedes **guardar tu mazo como plantilla**
+con un nombre en este navegador y reutilizarla cuando quieras.
+
+Los estilos están inspirados en géneros de juegos conocidos, sin copiar arte,
+logos ni marcas: nombres genéricos y diseños propios.

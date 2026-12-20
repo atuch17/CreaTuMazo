@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 type TemplateId = 'fantasia' | 'fiesta' | 'minimal' | 'retro' | 'neon' | 'bosque' | 'oceano' | 'dulce';
 type Rarity = 'comun' | 'rara' | 'epica' | 'legendaria';
-type StyleId = 'coleccionable' | 'baraja' | 'explosivo' | 'fiesta' | 'minimal';
+type StyleId = 'coleccionable' | 'baraja' | 'explosivo' | 'fiesta' | 'minimal' | 'colores' | 'cromos';
 type BackMargin = 'none' | 'thin' | 'wide';
 interface CardData {
   id: string;
@@ -22,6 +22,10 @@ interface CardData {
   rarity: Rarity;
   qty: number;
   accent: string;
+  rating?: string;
+  position?: string;
+  badge?: string;
+  stats?: string[];
 }
 interface BackData { text: string; emoji: string; image: string; template: TemplateId; margin: BackMargin; }
 interface PrintCfg { cols: number; rows: number; gap: number; margin: boolean; cutMarks: boolean; size: 'poker' | 'euro' | 'mini'; }
@@ -38,7 +42,7 @@ const TEMPLATES: Record<TemplateId, { name: string; bg: string; flat: string; pa
 };
 const SIZES = { poker: { name: 'Póker 63×88 mm', w: 63, h: 88 }, euro: { name: 'Euro 59×92 mm', w: 59, h: 92 }, mini: { name: 'Mini 44×68 mm', w: 44, h: 68 } };
 const uid = () => Math.random().toString(36).slice(2, 9);
-const mk = (p: Partial<CardData>): CardData => ({ id: uid(), title: 'Nueva carta', subtitle: 'Tipo', cost: '1', text: 'Escribe aquí el efecto de la carta.', emoji: '🃏', image: '', template: 'fantasia', backText: '', backEmoji: '✨', backTemplate: 'fantasia', backImage: '', ownBack: false, backMargin: 'thin', rarity: 'comun', qty: 1, accent: '', ...p });
+const mk = (p: Partial<CardData>): CardData => ({ id: uid(), title: 'Nueva carta', subtitle: 'Tipo', cost: '1', text: 'Escribe aquí el efecto de la carta.', emoji: '🃏', image: '', template: 'fantasia', backText: '', backEmoji: '✨', backTemplate: 'fantasia', backImage: '', ownBack: false, backMargin: 'thin', rarity: 'comun', qty: 1, accent: '', rating: '90', position: 'DC', badge: '🇪🇸', stats: ['90','85','80','88','40','75'], ...p });
 
 const SAMPLE: CardData[] = [
   mk({ title: 'Dragón de la siesta', subtitle: 'Criatura legendaria', cost: '7', emoji: '🐉', text: 'Duerme 20 horas. Si alguien lo despierta, roba 3 cartas y pide perdón.', template: 'fantasia' }),
@@ -58,8 +62,93 @@ const STYLES: Record<StyleId,{name:string;desc:string;icon:string}> = {
   explosivo:{name:'Explosivo',desc:'Título enorme y dibujo gigante',icon:'💥'},
   fiesta:{name:'Fiesta / preguntas',desc:'La pregunta manda',icon:'🎉'},
   minimal:{name:'Minimal',desc:'Blanco, elegante y con aire',icon:'◐'},
+  colores:{name:'Colores',desc:'Óvalo blanco y número enorme',icon:'🔴'},
+  cromos:{name:'Cromos',desc:'Valoración, posición y estadísticas',icon:'⚽'},
 };
+const CARD_COLORS = [
+  { name:'Rojo', hex:'#e53935' }, { name:'Amarillo', hex:'#f9a825' }, { name:'Verde', hex:'#43a047' },
+  { name:'Azul', hex:'#1e88e5' }, { name:'Negro', hex:'#212121' }, { name:'Morado', hex:'#8e24aa' },
+];
+const STAT_LABELS = ['RIT','TIR','PAS','REG','DEF','FIS'];
+const DEFAULT_STATS = ['90','85','80','88','40','75'];
 const BACK_MARGINS: Record<BackMargin,{name:string;mm:number}> = { none:{name:'Sin margen',mm:0}, thin:{name:'Fino',mm:4}, wide:{name:'Ancho',mm:8} };
+
+interface DeckTemplate { id: string; name: string; desc: string; icon: string; deckName: string; style: StyleId; back: BackData; cards: Array<Partial<CardData>>; }
+const DECK_TEMPLATES: DeckTemplate[] = [
+  {
+    id: 'tpl-colores', name: 'Colores', icon: '🔴', desc: 'Números y acciones en 4 colores, listo para jugar',
+    deckName: 'Colores en familia', style: 'colores',
+    back: { text: 'COLORES', emoji: '🎨', image: '', template: 'fiesta', margin: 'thin' },
+    cards: CARD_COLORS.slice(0, 4).flatMap(c => [
+      ...['0','1','2','3','4','5','6','7','8','9'].map(n => ({ title: n + ' ' + c.name.toLowerCase(), cost: n, text: '', accent: c.hex, emoji: '🎨', qty: n === '0' ? 1 : 2 })),
+      { title: 'Salta turno ' + c.name.toLowerCase(), cost: '🚫', text: '¡Salta turno!', accent: c.hex, emoji: '🚫', qty: 2 },
+      { title: 'Cambio de sentido ' + c.name.toLowerCase(), cost: '🔄', text: 'Cambio de sentido', accent: c.hex, emoji: '🔄', qty: 2 },
+      { title: 'Roba dos ' + c.name.toLowerCase(), cost: '+2', text: 'Roba 2', accent: c.hex, emoji: '🃏', qty: 2 },
+    ]).concat([
+      { title: 'Comodín de color', cost: '🌈', text: 'Elige color', accent: '#212121', emoji: '🌈', qty: 4 },
+      { title: 'Comodín roba cuatro', cost: '+4', text: 'Elige color y roba 4', accent: '#212121', emoji: '🌈', qty: 4 },
+    ]),
+  },
+  {
+    id: 'tpl-baraja', name: 'Baraja reducida', icon: '♠️', desc: '32 cartas: del 7 al as en los 4 palos',
+    deckName: 'Mi baraja', style: 'baraja',
+    back: { text: 'Mi baraja', emoji: '♠️', image: '', template: 'bosque', margin: 'thin' },
+    cards: [['♠️','Picas'],['♥️','Corazones'],['♦️','Diamantes'],['♣️','Tréboles']].flatMap(([suit, name]) =>
+      ['7','8','9','10','J','Q','K','A'].map(rank => ({
+        title: ({ A:'As', K:'Rey', Q:'Reina', J:'Jota' } as Record<string,string>)[rank] ? ({ A:'As', K:'Rey', Q:'Reina', J:'Jota' } as Record<string,string>)[rank] + ' de ' + name.toLowerCase() : rank + ' de ' + name.toLowerCase(),
+        subtitle: name, cost: rank, emoji: suit, text: '', template: 'minimal' as TemplateId,
+      }))),
+  },
+  {
+    id: 'tpl-cromos', name: 'Cromos de fútbol', icon: '⚽', desc: '9 jugadores inventados con sus estadísticas',
+    deckName: 'Mi equipo de cromos', style: 'cromos',
+    back: { text: 'CROMOS', emoji: '⚽', image: '', template: 'retro', margin: 'thin' },
+    cards: [
+      { title: 'Leo Volador', subtitle: 'FC Inventado', rating: '94', position: 'DC', badge: '🇦🇷', emoji: '⚽', stats: ['92','95','90','96','35','70'], template: 'retro' as TemplateId },
+      { title: 'Cristina Gol', subtitle: 'Real Imaginario', rating: '93', position: 'EI', badge: '🇵🇹', emoji: '🏃‍♀️', stats: ['94','93','82','91','38','78'], template: 'retro' as TemplateId },
+      { title: 'Marco Muro', subtitle: 'Atlético de Ejemplo', rating: '89', position: 'DFC', badge: '🇮🇹', emoji: '🧱', stats: ['62','55','70','60','94','90'], template: 'oceano' as TemplateId },
+      { title: 'Sara Guantes', subtitle: 'FC Inventado', rating: '91', position: 'POR', badge: '🇪🇸', emoji: '🧤', stats: ['45','30','78','55','92','84'], template: 'bosque' as TemplateId },
+      { title: 'Tomás Motor', subtitle: 'Unión de Prueba', rating: '88', position: 'MC', badge: '🇩🇪', emoji: '⚙️', stats: ['78','74','91','85','72','86'], template: 'neon' as TemplateId },
+      { title: 'Nico Flecha', subtitle: 'Real Imaginario', rating: '90', position: 'ED', badge: '🇫🇷', emoji: '🚀', stats: ['97','84','80','92','36','68'], template: 'fiesta' as TemplateId },
+      { title: 'Lucía Capitana', subtitle: 'FC Inventado', rating: '92', position: 'MCO', badge: '🇪🇸', emoji: '©️', stats: ['80','86','94','93','58','72'], template: 'retro' as TemplateId },
+      { title: 'Pablo Tanque', subtitle: 'Atlético de Ejemplo', rating: '87', position: 'DC', badge: '🇧🇷', emoji: '💪', stats: ['74','89','68','78','45','95'], template: 'fantasia' as TemplateId },
+      { title: 'Elena Lateral', subtitle: 'Unión de Prueba', rating: '86', position: 'LI', badge: '🇳🇱', emoji: '🛡️', stats: ['88','62','84','80','85','80'], template: 'dulce' as TemplateId },
+    ],
+  },
+  {
+    id: 'tpl-explosivo', name: 'Mazo explosivo', icon: '💥', desc: 'Gatos, bombas y cartas para no explotar',
+    deckName: '¡No explotes!', style: 'explosivo',
+    back: { text: '¡NO EXPLOTES!', emoji: '💥', image: '', template: 'fiesta', margin: 'thin' },
+    cards: [
+      { title: '¡Gato bomba!', subtitle: 'Peligro', emoji: '🙀', text: 'Si la robas y no la desactivas, explotas.', qty: 4, template: 'fiesta' as TemplateId },
+      { title: 'Desactivar', subtitle: 'Salvación', emoji: '✂️', text: 'Corta el cable correcto. Esconde la bomba donde quieras.', qty: 6, template: 'bosque' as TemplateId },
+      { title: 'Saltar turno', subtitle: 'Acción', emoji: '⏭️', text: 'Termina tu turno sin robar carta.', qty: 4, template: 'oceano' as TemplateId },
+      { title: 'Atacar', subtitle: 'Acción', emoji: '⚔️', text: 'El siguiente jugador juega dos turnos seguidos.', qty: 4, template: 'retro' as TemplateId },
+      { title: 'Ver el futuro', subtitle: 'Acción', emoji: '🔮', text: 'Mira en secreto las 3 primeras cartas del mazo.', qty: 5, template: 'fantasia' as TemplateId },
+      { title: 'Barajar', subtitle: 'Acción', emoji: '🔀', text: 'Baraja el mazo sin mirar. Suerte.', qty: 4, template: 'neon' as TemplateId },
+      { title: 'Favor', subtitle: 'Acción', emoji: '🙏', text: 'Pide una carta a otro jugador. Él elige cuál darte.', qty: 4, template: 'dulce' as TemplateId },
+      { title: 'Nope', subtitle: 'Reacción', emoji: '🚫', text: 'Cancela la acción anterior. No vale contra un gato bomba.', qty: 5, template: 'minimal' as TemplateId },
+      { title: 'Gato tacogato', subtitle: 'Pareja', emoji: '🌮', text: 'Con otra igual, roba una carta al azar a quien quieras.', qty: 4, template: 'fiesta' as TemplateId },
+      { title: 'Gato arcoíris', subtitle: 'Pareja', emoji: '🌈', text: 'Con otra igual, roba una carta al azar a quien quieras.', qty: 4, template: 'dulce' as TemplateId },
+    ],
+  },
+  {
+    id: 'tpl-fiesta', name: 'Preguntas de fiesta', icon: '🎉', desc: '12 preguntas para romper el hielo',
+    deckName: 'Preguntas de fiesta', style: 'fiesta',
+    back: { text: 'Preguntas de fiesta', emoji: '🎉', image: '', template: 'fiesta', margin: 'thin' },
+    cards: [
+      '¿Cuál es tu talento más inútil?', '¿Qué harías con un millón mañana?',
+      '¿Cuál fue tu peor cita o plan?', 'Si pudieras cenar con quien sea, ¿con quién?',
+      '¿Qué canción te sabes entera sin querer?', '¿Cuál es tu mayor manía?',
+      '¿Qué superpoder elegirías y para qué tontería lo usarías?', '¿Cuál es la comida que más odias?',
+      '¿Qué harías si fueras invisible un día?', '¿Cuál es tu recuerdo favorito con este grupo?',
+      '¿Qué app borrarías para siempre?', '¿Quién de aquí sobreviviría más en una isla desierta?',
+    ].map((q, i) => ({ title: q, subtitle: 'Pregunta ' + (i + 1), emoji: ['🎤','💸','🙈','🍽️','🎵','🤪','🦸','🤢','👻','💛','📱','🏝️'][i], text: 'Responde en 30 segundos. El grupo vota la mejor respuesta.', template: (['fiesta','fantasia','oceano','retro','neon','dulce'] as TemplateId[])[i % 6] })),
+  },
+];
+const TEMPLATES_KEY = 'creatumazo:plantillas:v1';
+interface UserTemplate { id: string; name: string; deckName: string; style: StyleId; back: BackData; cards: CardData[]; }
+
 const KEY = 'creatumazo:v1';
 
 function load<T>(fallback: T): T {
@@ -131,6 +220,40 @@ const CardFace: React.FC<{ card: CardData; back: BackData; side: 'front' | 'back
       </div>
     );
   }
+  if (style === 'colores') {
+    const color = card.accent || t.flat;
+    const symbol = card.cost || '0';
+    const action = card.text && card.text !== 'Escribe aquí el efecto de la carta.' ? card.text : '';
+    return (
+      <div className="card-face style-colores" style={{ background: color }}>
+        <div className="color-corner tl">{symbol}</div>
+        <div className="color-oval" aria-hidden="true" />
+        <div className="color-symbol" style={{ color }}>{symbol}</div>
+        {action && <div className="color-action">{action}</div>}
+        <div className="color-corner br">{symbol}</div>
+      </div>
+    );
+  }
+  if (style === 'cromos') {
+    const stats = card.stats?.length === 6 ? card.stats : DEFAULT_STATS;
+    return (
+      <div className="card-face style-cromos" style={{ background: t.bg }}>
+        <div className="cromo-top">
+          <div className="cromo-rating">
+            <strong>{card.rating || '90'}</strong>
+            <span>{card.position || 'DC'}</span>
+            <span className="cromo-badge">{card.badge || '⚽'}</span>
+          </div>
+          <div className="cromo-art">{art}</div>
+        </div>
+        <div className="cromo-name">{card.title || 'Jugador'}</div>
+        {card.subtitle && <div className="cromo-club">{card.subtitle}</div>}
+        <div className="cromo-stats">
+          {stats.map((v, i) => <span key={i}><strong>{v}</strong> {STAT_LABELS[i]}</span>)}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={'card-face rarity-' + (card.rarity ?? 'comun')} style={{ background: t.bg, color: t.ink }}>
       <div className="card-head">
@@ -165,6 +288,8 @@ export default function App() {
   const historyRef = useRef<string[]>([]);
   const importRef = useRef<HTMLInputElement>(null);
   const [warn, setWarn] = useState('');
+  const [userTemplates, setUserTemplates] = useState<UserTemplate[]>(() => { try { return JSON.parse(localStorage.getItem(TEMPLATES_KEY) ?? '[]'); } catch { return []; } });
+  const [templateName, setTemplateName] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const backFileRef = useRef<HTMLInputElement>(null);
   const ownBackFileRef = useRef<HTMLInputElement>(null);
@@ -227,6 +352,26 @@ export default function App() {
       { title: 'Pato con gafas', subtitle: 'Criatura elegante', cost: '5', emoji: '🦆', text: 'Su cuac suena en estéreo. Los demás patos le siguen.', template: 'neon', rarity: 'epica' },
     ];
     snapshot(); const c = mk(ideas[Math.floor(Math.random() * ideas.length)]); setCards(cs => [...cs, c]); setSelId(c.id); setToast('Carta sorpresa creada 🎲');
+  };
+  const loadDeck = (name: string, style: StyleId, newBack: BackData, newCards: Array<Partial<CardData>>, label: string) => {
+    if (!window.confirm('La plantilla «' + label + '» sustituirá tu mazo actual (' + cards.length + ' cartas). Podrás deshacerlo con Ctrl+Z. ¿Seguir?')) return;
+    snapshot();
+    const cs = newCards.map(c => mk({ ...c, id: uid() }));
+    setCards(cs); setBack({ ...newBack }); setDeckName(name); setDeckStyle(style);
+    setSelId(cs[0]?.id ?? ''); setFlipped(false); setQuery('');
+    setToast('Plantilla «' + label + '» cargada 🎉 Ahora cambia textos e imágenes a tu gusto.');
+  };
+  const saveAsTemplate = () => {
+    const name = (templateName || deckName || 'Mi plantilla').trim();
+    const tpl: UserTemplate = { id: uid(), name, deckName, style: deckStyle, back, cards };
+    const next = [tpl, ...userTemplates.filter(t => t.name !== name)];
+    try { localStorage.setItem(TEMPLATES_KEY, JSON.stringify(next)); setUserTemplates(next); setTemplateName(''); setToast('Plantilla «' + name + '» guardada en este navegador 📌'); }
+    catch { setToast('No cabe en el navegador (¿imágenes muy grandes?) 😬 Prueba sin imágenes subidas.'); }
+  };
+  const deleteUserTemplate = (id: string) => {
+    const next = userTemplates.filter(t => t.id !== id);
+    try { localStorage.setItem(TEMPLATES_KEY, JSON.stringify(next)); } catch { /* nada */ }
+    setUserTemplates(next);
   };
   const alignmentPdf = async () => {
     const { jsPDF } = await import('jspdf'); const doc = new jsPDF({ unit: 'mm', format: 'a4' });
@@ -377,7 +522,7 @@ export default function App() {
         if (deckStyle === 'baraja') {
           doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.25);
           for (let d = -size.h; d < size.w + size.h; d += 4) { doc.line(x + d, y, x + d + size.h, y + size.h); doc.line(x + d + size.h, y, x + d, y + size.h); }
-        } else if (deckStyle === 'explosivo') {
+        } else if (deckStyle === 'explosivo' || deckStyle === 'colores') {
           for (let d = -size.h; d < size.w; d += 9) { doc.saveGraphicsState(); doc.setGState(new (doc as any).GState({ opacity: 0.22 })); doc.triangle(x + d, y + size.h, x + d + 5, y + size.h, x + d + size.h, y, 'F'); doc.restoreGraphicsState(); }
         } else if (deckStyle !== 'minimal') {
           for (let gy = y + 5; gy < y + size.h; gy += 7) for (let gx = x + 5; gx < x + size.w; gx += 7) doc.circle(gx, gy, 0.45, 'F');
@@ -428,6 +573,7 @@ export default function App() {
       }
       if (deckStyle === 'explosivo') {
         doc.setFillColor(flat[0], flat[1], flat[2]); doc.roundedRect(x, y, size.w, size.h, 3, 3, 'F');
+        doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.6); doc.roundedRect(x + 2.2, y + 2.2, size.w - 4.4, size.h - 4.4, 2.4, 2.4, 'S');
         doc.setTextColor(255, 255, 255);
         if (c.subtitle) { doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.text(c.subtitle.toUpperCase(), x + size.w / 2, y + 8, { align: 'center' }); }
         fitText((c.title || '¡BOOM!').toUpperCase(), x + 5, y + 17, size.w - 10, size.h * 0.26, Math.max(15, size.w / 3.1), 'bold', 'center');
@@ -465,6 +611,70 @@ export default function App() {
         fitText(c.text || '', x + 8, y + size.h * 0.80, size.w - 16, size.h * 0.14, Math.max(8, size.w / 6.8), 'normal', 'center', 'times');
         doc.setTextColor(156, 163, 175); doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5);
         doc.text((deckName || '').toUpperCase(), x + size.w / 2, y + size.h - 5, { align: 'center' });
+        return;
+      }
+      if (deckStyle === 'colores') {
+        const colorHex = c.accent && /^#[0-9a-f]{6}$/i.test(c.accent) ? c.accent : t.flat;
+        const col = hex(colorHex);
+        doc.setFillColor(col[0], col[1], col[2]); doc.roundedRect(x, y, size.w, size.h, 3, 3, 'F');
+        doc.setDrawColor(255, 255, 255); doc.setLineWidth(1.1); doc.roundedRect(x + 1.6, y + 1.6, size.w - 3.2, size.h - 3.2, 2.6, 2.6, 'S');
+        // Óvalo blanco diagonal (polígono aproximado, jsPDF no rota elipses)
+        const cx = x + size.w / 2, cy = y + size.h / 2, rx = size.w * 0.41, ry = size.h * 0.31, ang = -24 * Math.PI / 180;
+        const pts: Array<[number, number]> = [];
+        for (let i = 0; i <= 48; i++) {
+          const th = (i / 48) * Math.PI * 2, ex = Math.cos(th) * rx, ey = Math.sin(th) * ry;
+          pts.push([cx + ex * Math.cos(ang) - ey * Math.sin(ang), cy + ex * Math.sin(ang) + ey * Math.cos(ang)]);
+        }
+        doc.setFillColor(255, 255, 255);
+        doc.lines(pts.slice(1).map((pt, i) => [pt[0] - pts[i][0], pt[1] - pts[i][1]] as [number, number]), pts[0][0], pts[0][1], [1, 1], 'F', true);
+        const symbol = c.cost || '0';
+        const isEmojiSymbol = /[^\d+\-A-Za-z]/.test(symbol);
+        if (isEmojiSymbol) {
+          const em = emojiPng(symbol); const emSize = size.w * 0.52;
+          if (em) doc.addImage(em, 'PNG', cx - emSize / 2, cy - emSize / 2, emSize, emSize);
+        } else {
+          doc.setTextColor(col[0], col[1], col[2]);
+          fitText(symbol, x + 6, cy + size.w * 0.16, size.w - 12, size.h * 0.4, Math.max(34, size.w / 1.15), 'bolditalic', 'center');
+        }
+        doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bolditalic');
+        doc.setFontSize(Math.max(11, size.w / 4.6));
+        if (!isEmojiSymbol) {
+          doc.text(symbol, x + 6.5, y + 10, { align: 'center' });
+          doc.text(symbol, x + size.w - 6.5, y + size.h - 5, { align: 'center', angle: 180 });
+        } else {
+          const em = emojiPng(symbol); const cs = size.w * 0.16;
+          if (em) { doc.addImage(em, 'PNG', x + 6.5 - cs / 2, y + 4, cs, cs); doc.addImage(em, 'PNG', x + size.w - 6.5 - cs / 2, y + size.h - 4 - cs, cs, cs); }
+        }
+        const action = c.text && c.text !== 'Escribe aquí el efecto de la carta.' ? c.text : '';
+        if (action) fitText(action.toUpperCase(), x + 7, y + size.h - 12, size.w - 14, 9, Math.max(9, size.w / 5.2), 'bold', 'center');
+        return;
+      }
+      if (deckStyle === 'cromos') {
+        doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.7); doc.roundedRect(x + 1.8, y + 1.8, size.w - 3.6, size.h - 3.6, 2.6, 2.6, 'S');
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold');
+        fitText(c.rating || '90', x + 3, y + size.h * 0.20, size.w * 0.30, 12, Math.max(20, size.w / 2.6), 'bold', 'center');
+        doc.setFontSize(Math.max(9, size.w / 5.6));
+        doc.text((c.position || 'DC').toUpperCase(), x + size.w * 0.18, y + size.h * 0.27, { align: 'center' });
+        const badge = emojiPng(c.badge || '⚽'); const badgeSize = size.w * 0.17;
+        if (badge) doc.addImage(badge, 'PNG', x + size.w * 0.18 - badgeSize / 2, y + size.h * 0.30, badgeSize, badgeSize);
+        await artImage(x + size.w * 0.36, y + 5, size.w * 0.58, size.h * 0.42, 3, 0.95);
+        doc.setFillColor(0, 0, 0); doc.saveGraphicsState(); doc.setGState(new (doc as any).GState({ opacity: 0.38 }));
+        doc.roundedRect(x + 4, y + size.h * 0.52, size.w - 8, size.h * 0.11, 2, 2, 'F'); doc.restoreGraphicsState();
+        doc.setTextColor(255, 255, 255);
+        fitText((c.title || 'Jugador').toUpperCase(), x + 6, y + size.h * 0.52 + size.h * 0.075, size.w - 12, size.h * 0.09, Math.max(11, size.w / 4.4), 'bold', 'center');
+        if (c.subtitle) { doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5); doc.text(c.subtitle.toUpperCase(), x + size.w / 2, y + size.h * 0.685, { align: 'center' }); }
+        doc.setFillColor(255, 255, 255); doc.saveGraphicsState(); doc.setGState(new (doc as any).GState({ opacity: 0.18 }));
+        doc.roundedRect(x + 4, y + size.h * 0.72, size.w - 8, size.h * 0.24, 2.5, 2.5, 'F'); doc.restoreGraphicsState();
+        doc.setTextColor(255, 255, 255);
+        const stats = c.stats?.length === 6 ? c.stats : DEFAULT_STATS;
+        doc.setFontSize(Math.max(9.5, size.w / 5.4));
+        stats.forEach((v, i) => {
+          const colX = x + (i < 3 ? size.w * 0.14 : size.w * 0.56);
+          const rowY = y + size.h * (0.795 + (i % 3) * 0.075);
+          doc.setFont('helvetica', 'bold'); doc.text(String(v), colX, rowY);
+          doc.setFont('helvetica', 'normal'); doc.text(STAT_LABELS[i], colX + size.w * 0.13, rowY);
+        });
         return;
       }
       const accentHex = c.accent && /^#[0-9a-f]{6}$/i.test(c.accent) ? c.accent : (t.accent.startsWith('#') ? t.accent : '#f59e0b');
@@ -574,6 +784,36 @@ export default function App() {
             </div>
             <p className="hint">El estilo cambia el diseño entero de la carta, no solo los colores. Tus textos e imágenes se quedan.</p>
           </div>
+          <div className="field"><span>Empezar desde una plantilla</span>
+            <div className="style-grid" aria-label="Plantillas de mazo listas para editar">
+              {DECK_TEMPLATES.map(tpl => (
+                <button key={tpl.id} className="style-card" onClick={() => loadDeck(tpl.deckName, tpl.style, tpl.back, tpl.cards, tpl.name)}>
+                  <span className="style-icon">{tpl.icon}</span>
+                  <strong>{tpl.name}</strong>
+                  <small>{tpl.desc} · {tpl.cards.reduce((n, c) => n + (c.qty ?? 1), 0)} cartas</small>
+                </button>
+              ))}
+            </div>
+            <p className="hint">Mazos completos y listos para imprimir: cárgalos y cambia solo los textos e imágenes que quieras. Sustituyen tu mazo actual, pero puedes deshacer con Ctrl+Z.</p>
+            {userTemplates.length > 0 && (
+              <div className="user-templates" aria-label="Tus plantillas guardadas">
+                <p className="hint"><strong>Tus plantillas guardadas:</strong></p>
+                {userTemplates.map(tpl => (
+                  <div key={tpl.id} className="row wrap user-template">
+                    <span>📌 {tpl.name} <small>({tpl.cards.length} cartas · {STYLES[tpl.style]?.name ?? tpl.style})</small></span>
+                    <button className="btn" onClick={() => loadDeck(tpl.deckName, tpl.style, tpl.back, tpl.cards, tpl.name)}>Cargar</button>
+                    <button className="btn ghost danger" onClick={() => deleteUserTemplate(tpl.id)} aria-label={'Borrar plantilla ' + tpl.name}>Borrar</button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="row wrap">
+              <label className="field grow"><span>Guardar mi mazo como plantilla</span>
+                <input value={templateName} onChange={e => setTemplateName(e.target.value)} placeholder={deckName} maxLength={50} /></label>
+              <button className="btn" onClick={saveAsTemplate}>📌 Guardar plantilla</button>
+            </div>
+            <p className="hint">Se guarda en este navegador para reutilizarla cuando quieras, sin cuentas.</p>
+          </div>
           <label className="field"><span>Buscar carta</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="dragón, pato, croqueta…" /></label>
           <div className="gallery" aria-label="Cartas del mazo">
             {cards.filter(c => (c.title + c.subtitle + c.text).toLowerCase().includes(query.toLowerCase())).map(c => (
@@ -606,18 +846,43 @@ export default function App() {
           </div>
           <p className="hint">{cards.length} diseños · {printCards.length} cartas impresas · {sheets} folio{sheets > 1 ? 's' : ''} a doble cara ({sheets * 2} páginas)</p>
 
-          <label className="field"><span>{deckStyle === 'fiesta' ? 'Pregunta' : deckStyle === 'explosivo' ? 'Título enorme' : 'Título'}</span><input value={card.title} onChange={e => patch({ title: e.target.value })} maxLength={40} /></label>
+          <label className="field"><span>{deckStyle === 'fiesta' ? 'Pregunta' : deckStyle === 'explosivo' ? 'Título enorme' : deckStyle === 'cromos' ? 'Nombre del jugador' : deckStyle === 'colores' ? 'Nombre de la carta (para encontrarla)' : 'Título'}</span><input value={card.title} onChange={e => patch({ title: e.target.value })} maxLength={40} /></label>
           <div className="row">
-            <label className="field grow"><span>{deckStyle === 'baraja' ? 'Palo / familia' : deckStyle === 'fiesta' ? 'Categoría / logo' : deckStyle === 'coleccionable' ? 'Tipo / subtítulo' : 'Etiqueta pequeña'}</span><input value={card.subtitle} onChange={e => patch({ subtitle: e.target.value })} maxLength={40} /></label>
-            {(deckStyle === 'coleccionable' || deckStyle === 'baraja') && <label className="field cost"><span>{deckStyle === 'baraja' ? 'Número' : 'Coste'}</span><input value={card.cost} onChange={e => patch({ cost: e.target.value })} maxLength={3} /></label>}
-            <label className="field cost"><span>{deckStyle === 'baraja' ? 'Palo' : 'Emoji'}</span><input value={card.emoji} onChange={e => patch({ emoji: e.target.value })} maxLength={4} /></label>
+            {deckStyle !== 'colores' && <label className="field grow"><span>{deckStyle === 'baraja' ? 'Palo / familia' : deckStyle === 'fiesta' ? 'Categoría / logo' : deckStyle === 'cromos' ? 'Equipo / club' : deckStyle === 'coleccionable' ? 'Tipo / subtítulo' : 'Etiqueta pequeña'}</span><input value={card.subtitle} onChange={e => patch({ subtitle: e.target.value })} maxLength={40} /></label>}
+            {(deckStyle === 'coleccionable' || deckStyle === 'baraja' || deckStyle === 'colores') && <label className="field cost"><span>{deckStyle === 'baraja' ? 'Número' : deckStyle === 'colores' ? 'Número / símbolo' : 'Coste'}</span><input value={card.cost} onChange={e => patch({ cost: e.target.value })} maxLength={deckStyle === 'colores' ? 4 : 3} /></label>}
+            {deckStyle !== 'colores' && <label className="field cost"><span>{deckStyle === 'baraja' ? 'Palo' : deckStyle === 'cromos' ? 'Emoji / foto' : 'Emoji'}</span><input value={card.emoji} onChange={e => patch({ emoji: e.target.value })} maxLength={4} /></label>}
           </div>
-          <label className="field"><span>{deckStyle === 'fiesta' ? 'Aclaración / regla (opcional)' : deckStyle === 'baraja' ? 'Texto (no se ve en baraja clásica)' : 'Texto de la carta'}</span>
-            <textarea value={card.text} onChange={e => patch({ text: e.target.value })} rows={3} maxLength={220} /></label>
-          <div className="field"><span>{deckStyle === 'coleccionable' ? 'Plantilla' : 'Color'}</span>
+          {deckStyle !== 'cromos' && <label className="field"><span>{deckStyle === 'fiesta' ? 'Aclaración / regla (opcional)' : deckStyle === 'baraja' ? 'Texto (no se ve en baraja clásica)' : deckStyle === 'colores' ? 'Acción (opcional, abajo de la carta)' : 'Texto de la carta'}</span>
+            <textarea value={card.text} onChange={e => patch({ text: e.target.value })} rows={deckStyle === 'colores' ? 1 : 3} maxLength={220} /></label>}
+          {deckStyle === 'cromos' && (<>
+            <div className="row">
+              <label className="field cost"><span>Valoración</span><input value={card.rating ?? '90'} onChange={e => patch({ rating: e.target.value })} maxLength={3} inputMode="numeric" /></label>
+              <label className="field cost"><span>Posición</span><input value={card.position ?? 'DC'} onChange={e => patch({ position: e.target.value.toUpperCase() })} maxLength={4} /></label>
+              <label className="field grow"><span>Bandera / escudo (emoji)</span><input value={card.badge ?? '⚽'} onChange={e => patch({ badge: e.target.value })} maxLength={6} /></label>
+            </div>
+            <div className="field"><span>Estadísticas</span>
+              <div className="stats-editor">
+                {STAT_LABELS.map((label, i) => (
+                  <label key={label} className="field"><span>{label}</span>
+                    <input value={(card.stats?.length === 6 ? card.stats : DEFAULT_STATS)[i]} inputMode="numeric" maxLength={3}
+                      onChange={e => { const stats = [...(card.stats?.length === 6 ? card.stats : DEFAULT_STATS)]; stats[i] = e.target.value; patch({ stats }); }} /></label>
+                ))}
+              </div>
+              <p className="hint">RIT ritmo · TIR tiro · PAS pase · REG regate · DEF defensa · FIS físico.</p>
+            </div>
+          </>)}
+          {deckStyle === 'colores' ? (
+            <div className="field"><span>Color de la carta</span>
+              <div className="row wrap">{CARD_COLORS.map(c => (
+                <button key={c.hex} className={'chip' + ((card.accent || '') === c.hex ? ' sel' : '')} style={{ background: c.hex }} onClick={() => patch({ accent: c.hex })}>{c.name}</button>
+              ))}</div>
+              <p className="hint">El número o símbolo va en el óvalo blanco. Para acciones usa 🚫, 🔄, +2, +4 o 🌈.</p>
+            </div>
+          ) : (
+          <div className="field"><span>{deckStyle === 'coleccionable' ? 'Plantilla' : deckStyle === 'cromos' ? 'Color del cromo (dorado = Retro)' : 'Color'}</span>
             <div className="row wrap">{(Object.keys(TEMPLATES) as TemplateId[]).map(id => (
               <button key={id} className={'chip' + (card.template === id ? ' sel' : '')} style={{ background: TEMPLATES[id].bg }} onClick={() => patch({ template: id })}>{TEMPLATES[id].name}</button>
-            ))}</div></div>
+            ))}</div></div>)}
           <div className="row">
             {deckStyle === 'coleccionable' && <label className="field grow"><span>Rareza</span>
               <select value={card.rarity ?? 'comun'} onChange={e => patch({ rarity: e.target.value as Rarity })}>
