@@ -1,0 +1,454 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+
+type TemplateId = 'fantasia' | 'fiesta' | 'minimal' | 'retro' | 'neon' | 'bosque' | 'oceano' | 'dulce';
+type Rarity = 'comun' | 'rara' | 'epica' | 'legendaria';
+interface CardData {
+  id: string;
+  title: string;
+  subtitle: string;
+  cost: string;
+  text: string;
+  emoji: string;
+  image: string;
+  template: TemplateId;
+  backText: string;
+  backEmoji: string;
+  ownBack: boolean;
+  rarity: Rarity;
+  qty: number;
+  accent: string;
+}
+interface BackData { text: string; emoji: string; image: string; template: TemplateId; }
+interface PrintCfg { cols: number; rows: number; gap: number; margin: boolean; cutMarks: boolean; size: 'poker' | 'euro' | 'mini'; }
+
+const TEMPLATES: Record<TemplateId, { name: string; bg: string; panel: string; accent: string; ink: string; soft: string }> = {
+  fantasia: { name: 'Fantasía', bg: 'linear-gradient(160deg,#312e81,#7c3aed 55%,#db2777)', panel: 'rgba(255,255,255,.92)', accent: '#f59e0b', ink: '#1e1b4b', soft: '#ede9fe' },
+  fiesta: { name: 'Fiesta', bg: 'linear-gradient(160deg,#f97316,#ec4899 55%,#8b5cf6)', panel: 'rgba(255,255,255,.94)', accent: '#fde047', ink: '#500724', soft: '#fce7f3' },
+  minimal: { name: 'Minimal', bg: 'linear-gradient(160deg,#f8fafc,#e2e8f0)', panel: '#ffffff', accent: '#0f172a', ink: '#0f172a', soft: '#f1f5f9' },
+  retro: { name: 'Retro', bg: 'linear-gradient(160deg,#78350f,#b45309 55%,#f59e0b)', panel: '#fffbeb', accent: '#92400e', ink: '#451a03', soft: '#fef3c7' },
+  neon: { name: 'Neón', bg: 'linear-gradient(160deg,#020617,#164e63 55%,#22d3ee)', panel: 'rgba(255,255,255,.94)', accent: '#e879f9', ink: '#082f49', soft: '#cffafe' },
+  bosque: { name: 'Bosque', bg: 'linear-gradient(160deg,#052e16,#166534 55%,#65a30d)', panel: '#f0fdf4', accent: '#facc15', ink: '#052e16', soft: '#dcfce7' },
+  oceano: { name: 'Océano', bg: 'linear-gradient(160deg,#0c4a6e,#0284c7 55%,#2dd4bf)', panel: 'rgba(255,255,255,.94)', accent: '#fb7185', ink: '#082f49', soft: '#e0f2fe' },
+  dulce: { name: 'Dulce', bg: 'linear-gradient(160deg,#fdf2f8,#f9a8d4 55%,#c084fc)', panel: '#ffffff', accent: '#db2777', ink: '#500724', soft: '#fce7f3' },
+};
+const SIZES = { poker: { name: 'Póker 63×88 mm', w: 63, h: 88 }, euro: { name: 'Euro 59×92 mm', w: 59, h: 92 }, mini: { name: 'Mini 44×68 mm', w: 44, h: 68 } };
+const uid = () => Math.random().toString(36).slice(2, 9);
+const mk = (p: Partial<CardData>): CardData => ({ id: uid(), title: 'Nueva carta', subtitle: 'Tipo', cost: '1', text: 'Escribe aquí el efecto de la carta.', emoji: '🃏', image: '', template: 'fantasia', backText: '', backEmoji: '✨', ownBack: false, rarity: 'comun', qty: 1, accent: '', ...p });
+
+const SAMPLE: CardData[] = [
+  mk({ title: 'Dragón de la siesta', subtitle: 'Criatura legendaria', cost: '7', emoji: '🐉', text: 'Duerme 20 horas. Si alguien lo despierta, roba 3 cartas y pide perdón.', template: 'fantasia' }),
+  mk({ title: 'Bizum inesperado', subtitle: 'Evento', cost: '2', emoji: '💸', text: 'Un amigo te devuelve lo de la cena sin que se lo pidas. Ganas 5 de moral.', template: 'fiesta' }),
+  mk({ title: 'Café perfecto', subtitle: 'Poción', cost: '1', emoji: '☕', text: 'Recuperas toda tu energía. No funciona antes de las 7:00, nadie es perfecto.', template: 'minimal' }),
+  mk({ title: 'Abuela Encarna', subtitle: 'Aliada', cost: '3', emoji: '🍅', text: 'Su salsa de tomate cura 4 puntos y hace que todos repitan.', template: 'retro' }),
+  mk({ title: 'Pato legendario', subtitle: 'Criatura acuática', cost: '5', emoji: '🦆', text: 'Cuac. Todos los patos del estanque ganan +1/+1 y mucha autoestima.', template: 'fiesta' }),
+  mk({ title: 'WiFi caído', subtitle: 'Maldición', cost: '4', emoji: '📵', text: 'El jugador objetivo mira al router. El router no responde. Pierde un turno.', template: 'minimal' }),
+  mk({ title: 'Espada de cartón', subtitle: 'Objeto', cost: '2', emoji: '🗡️', text: '+3 de imaginación. Se rompe si llueve o si tu madre la tira.', template: 'fantasia' }),
+  mk({ title: 'Última croqueta', subtitle: 'Tesoro', cost: '6', emoji: '🍽️', text: 'Todos la miran. Nadie se atreve. Quien la coja gana la partida y el respeto eterno.', template: 'retro' }),
+  mk({ title: 'Modo avión', subtitle: 'Hechizo', cost: '3', emoji: '✈️', text: 'Desconectas del mundo 1 turno. Vuelves con 27 notificaciones.', template: 'minimal' }),
+];
+const SAMPLE_BACK: BackData = { text: 'CreaTuMazo', emoji: '🃏', image: '', template: 'fantasia' };
+const KEY = 'creatumazo:v1';
+
+function load<T>(fallback: T): T {
+  try { const raw = localStorage.getItem(KEY); return raw ? { ...fallback, ...JSON.parse(raw) } : fallback; } catch { return fallback; }
+}
+
+const CardFace: React.FC<{ card: CardData; back: BackData; side: 'front' | 'back'; small?: boolean }> = ({ card, back, side, small }) => {
+  const t = TEMPLATES[side === 'back' && !card.ownBack ? back.template : card.template];
+  if (side === 'back') {
+    const img = card.ownBack ? '' : back.image;
+    return (
+      <div className="card-face card-back" style={{ background: t.bg, color: '#fff' }}>
+        {img ? <img className="card-img-full" src={img} alt="" /> : <>
+          <div className="back-frame"><div className="back-emoji">{card.ownBack ? card.backEmoji : back.emoji}</div>
+          <div className="back-title">{card.ownBack ? (card.backText || card.title) : back.text}</div>
+          {!small && <div className="back-sub">hecho en casa con CreaTuMazo</div>}</div>
+        </>}
+      </div>
+    );
+  }
+  return (
+    <div className={'card-face rarity-' + (card.rarity ?? 'comun')} style={{ background: t.bg, color: t.ink }}>
+      <div className="card-head">
+        <span className="card-title">{card.title || 'Sin título'}</span>
+        <span className="card-cost" style={{ background: card.accent || t.accent }}>{card.cost}</span>
+      </div>
+      <div className="card-art" style={{ background: t.soft }}>
+        {card.image ? <img src={card.image} alt="" /> : <span className="card-emoji">{card.emoji || '🃏'}</span>}
+      </div>
+      <div className="card-type" style={{ background: t.panel }}>{card.subtitle}{card.rarity && card.rarity !== 'comun' ? ' · ' + ({ rara: '★ Rara', epica: '★★ Épica', legendaria: '★★★ Legendaria' } as Record<string,string>)[card.rarity] : ''}</div>
+      <div className="card-text" style={{ background: t.panel }}>{card.text}</div>
+    </div>
+  );
+};
+
+export default function App() {
+  const saved = useMemo(() => load({ cards: SAMPLE, back: SAMPLE_BACK, deckName: 'Mi primer mazo' }), []);
+  const [cards, setCards] = useState<CardData[]>(saved.cards?.length ? saved.cards : SAMPLE);
+  const [back, setBack] = useState<BackData>(saved.back ?? SAMPLE_BACK);
+  const [deckName, setDeckName] = useState<string>(saved.deckName ?? 'Mi primer mazo');
+  const [selId, setSelId] = useState<string>(cards[0]?.id ?? '');
+  const [flipped, setFlipped] = useState(false);
+  const [sheetSide, setSheetSide] = useState<'front' | 'back'>('front');
+  const [cfg, setCfg] = useState<PrintCfg>({ cols: 3, rows: 3, gap: 4, margin: true, cutMarks: true, size: 'poker' });
+  const [toast, setToast] = useState('');
+  const [presenting, setPresenting] = useState(false);
+  const [presentIdx, setPresentIdx] = useState(0);
+  const [presentFlip, setPresentFlip] = useState(false);
+  const [query, setQuery] = useState('');
+  const [font, setFont] = useState('system');
+  const [paperPrice, setPaperPrice] = useState(0.15);
+  const [savedAt, setSavedAt] = useState('');
+  const historyRef = useRef<string[]>([]);
+  const importRef = useRef<HTMLInputElement>(null);
+  const [warn, setWarn] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+  const backFileRef = useRef<HTMLInputElement>(null);
+  const card = cards.find(c => c.id === selId) ?? cards[0];
+
+  useEffect(() => {
+    try { localStorage.setItem(KEY, JSON.stringify({ cards, back, deckName })); setWarn(''); setSavedAt(new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })); }
+    catch { setWarn('⚠️ Tu mazo pesa demasiado para guardarlo en el navegador (probablemente una imagen grande). Sigue funcionando, pero al recargar puede perderse.'); }
+  }, [cards, back, deckName]);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2600); return () => clearTimeout(t); }, [toast]);
+
+  const patch = (p: Partial<CardData>) => setCards(cs => cs.map(c => c.id === card.id ? { ...c, ...p } : c));
+  const addCard = () => { const c = mk({ template: card?.template ?? 'fantasia' }); setCards(cs => [...cs, c]); setSelId(c.id); setFlipped(false); };
+  const dupCard = () => { const c = { ...card, id: uid(), title: card.title + ' (copia)' }; setCards(cs => [...cs, c]); setSelId(c.id); };
+  const delCard = () => { if (cards.length <= 1) return; snapshot(); const rest = cards.filter(c => c.id !== card.id); setCards(rest); setSelId(rest[0].id); };
+  const move = (dir: -1 | 1) => {
+    const i = cards.findIndex(c => c.id === card.id); const j = i + dir;
+    if (j < 0 || j >= cards.length) return;
+    const cs = [...cards]; [cs[i], cs[j]] = [cs[j], cs[i]]; setCards(cs);
+  };
+  const readImage = (file: File, apply: (url: string) => void) => {
+    if (file.size > 1_500_000) setToast('Imagen grande: puede que no quepa en el guardado del navegador.');
+    const r = new FileReader(); r.onload = () => { const url = String(r.result); const img = new Image(); img.onload = () => { if (img.naturalWidth < 700) setToast('⚠️ Imagen pequeña (' + img.naturalWidth + 'px): al imprimir puede verse borrosa. Ideal: 750px o más de ancho.'); }; img.src = url; apply(url); }; r.readAsDataURL(file);
+  };
+
+  const printCards = useMemo(() => cards.flatMap(c => Array.from({ length: Math.max(1, c.qty || 1) }, () => c)), [cards]);
+  const perSheet = cfg.cols * cfg.rows;
+  const sheets = Math.ceil(printCards.length / perSheet);
+  const size = SIZES[cfg.size];
+  const gridW = cfg.cols * size.w + (cfg.cols - 1) * cfg.gap;
+  const gridH = cfg.rows * size.h + (cfg.rows - 1) * cfg.gap;
+  const fits = gridW <= 210 && gridH <= 297;
+  const originX = cfg.margin ? (210 - gridW) / 2 : Math.max(0, (210 - gridW) / 2);
+  const originY = cfg.margin ? (297 - gridH) / 2 : Math.max(0, (297 - gridH) / 2);
+  const sheetCards = printCards.slice(0, perSheet);
+  // Dorso espejado por filas (borde largo): la columna se invierte.
+  const posFor = (i: number, side: 'front' | 'back') => {
+    const col = i % cfg.cols, row = Math.floor(i / cfg.cols);
+    const c = side === 'back' ? cfg.cols - 1 - col : col;
+    return { x: originX + c * (size.w + cfg.gap), y: originY + row * (size.h + cfg.gap) };
+  };
+
+
+  const snapshot = () => { historyRef.current.push(JSON.stringify({ cards, back, deckName })); if (historyRef.current.length > 40) historyRef.current.shift(); };
+  const undo = () => { const prev = historyRef.current.pop(); if (!prev) { setToast('Nada que deshacer'); return; } const d = JSON.parse(prev); setCards(d.cards); setBack(d.back); setDeckName(d.deckName); setSelId(d.cards[0]?.id ?? ''); setToast('Deshecho ↩️'); };
+  const exportJson = () => { const blob = new Blob([JSON.stringify({ deckName, cards, back }, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (deckName || 'mazo').replace(/\s+/g, '-') + '.json'; a.click(); URL.revokeObjectURL(a.href); };
+  const importJson = (file: File) => { const r = new FileReader(); r.onload = () => { try { const d = JSON.parse(String(r.result)); if (!Array.isArray(d.cards) || !d.cards.length) throw new Error('sin cartas'); snapshot(); setCards(d.cards.map((c: CardData) => ({ ...mk({}), ...c, id: uid() }))); if (d.back) setBack(d.back); if (d.deckName) setDeckName(d.deckName); setToast('Mazo importado 🎉'); } catch { setToast('Ese archivo no parece un mazo de CreaTuMazo 😬'); } }; r.readAsText(file); };
+  const shareDeck = async () => {
+    const slim = { deckName, back: { ...back, image: '' }, cards: cards.map(c => ({ ...c, image: '' })) };
+    const code = btoa(unescape(encodeURIComponent(JSON.stringify(slim))));
+    const url = location.origin + location.pathname + '#mazo=' + code;
+    try { await navigator.clipboard.writeText(url); setToast('Enlace del mazo copiado 🔗 (sin imágenes subidas, para que quepa)'); } catch { setToast('No pude copiar el enlace 😬'); }
+  };
+  const randomCard = () => {
+    const ideas: Array<Partial<CardData>> = [
+      { title: 'Siesta táctica', subtitle: 'Maniobra', cost: '2', emoji: '😴', text: 'Duermes 20 minutos. Despiertas sabiendo la respuesta.', template: 'minimal' },
+      { title: 'Croqueta infinita', subtitle: 'Tesoro', cost: '8', emoji: '♾️', text: 'Cada turno aparece una croqueta. Nadie sabe de dónde. Nadie pregunta.', template: 'retro', rarity: 'legendaria' },
+      { title: 'Grupo de WhatsApp', subtitle: 'Caos', cost: '3', emoji: '💬', text: '214 mensajes sin leer. Todos pierden un turno buscando el importante.', template: 'fiesta' },
+      { title: 'Dragón becario', subtitle: 'Criatura', cost: '4', emoji: '🐲', text: 'Escupe fuego y hace fotocopias. Cobra en experiencia.', template: 'fantasia', rarity: 'rara' },
+      { title: 'Pato con gafas', subtitle: 'Criatura elegante', cost: '5', emoji: '🦆', text: 'Su cuac suena en estéreo. Los demás patos le siguen.', template: 'neon', rarity: 'epica' },
+    ];
+    snapshot(); const c = mk(ideas[Math.floor(Math.random() * ideas.length)]); setCards(cs => [...cs, c]); setSelId(c.id); setToast('Carta sorpresa creada 🎲');
+  };
+  const alignmentPdf = async () => {
+    const { jsPDF } = await import('jspdf'); const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    doc.setFontSize(14); doc.text('Test de alineación CreaTuMazo — FRENTE', 105, 20, { align: 'center' });
+    doc.setFontSize(10); doc.text('Imprime a doble cara (borde largo, 100%) y mira el folio a contraluz.', 105, 28, { align: 'center' });
+    doc.setDrawColor(0); doc.rect(20, 40, 170, 217);
+    doc.line(105, 40, 105, 257); doc.line(20, 148.5, 190, 148.5);
+    doc.addPage(); doc.setFontSize(14); doc.text('DORSO', 105, 20, { align: 'center' });
+    doc.setDrawColor(220, 38, 38); doc.rect(20, 40, 170, 217); doc.line(105, 40, 105, 257); doc.line(20, 148.5, 190, 148.5);
+    doc.setFontSize(10); doc.text('Si el marco rojo coincide con el negro a contraluz, tu impresora alinea perfecto.', 105, 270, { align: 'center' });
+    doc.save('test-alineacion.pdf'); setToast('Test de alineación descargado 🎯');
+  };
+  const tuckBoxPdf = async () => {
+    const { jsPDF } = await import('jspdf'); const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    const w = size.w + 4, h = size.h + 4, d = Math.min(45, 8 + printCards.length * 0.55);
+    const x0 = (210 - (2 * w + 2 * d)) / 2, y0 = 30;
+    doc.setFontSize(13); doc.text('Caja para tu mazo: ' + deckName, 105, 18, { align: 'center' });
+    doc.setFontSize(9); doc.text('Recorta por el contorno, dobla por las líneas discontinuas y pega las pestañas.', 105, 24, { align: 'center' });
+    const panels: Array<[number, number, number, number, string]> = [
+      [x0 + d, y0, w, h, deckName], [x0 + d + w, y0, d, h, ''], [x0 + d + w + d, y0, w, h, back.text], [x0, y0, d, h, ''],
+      [x0 + d, y0 + h, w, d, ''], [x0 + d, y0 - d, w, d, ''],
+    ];
+    panels.forEach(([x, y, pw, ph, label], i) => {
+      doc.setDrawColor(90); doc.setLineDashPattern(i < 4 ? [2, 2] : [], 0); doc.rect(x, y, pw, ph);
+      if (label) { doc.setFontSize(14); doc.text(doc.splitTextToSize(label, pw - 8), x + pw / 2, y + ph / 2, { align: 'center' }); }
+    });
+    doc.setLineDashPattern([], 0); doc.setFontSize(9);
+    doc.text('Profundidad de caja: ' + d.toFixed(0) + ' mm para ' + printCards.length + ' cartas.', 105, y0 + h + d + 12, { align: 'center' });
+    doc.save('caja-' + (deckName || 'mazo').replace(/\s+/g, '-').toLowerCase() + '.pdf'); setToast('Caja imprimible descargada 📦');
+  };
+  useEffect(() => {
+    const m = location.hash.match(/#mazo=([A-Za-z0-9+/=]+)/);
+    if (m) { try { const d = JSON.parse(decodeURIComponent(escape(atob(m[1])))); if (Array.isArray(d.cards) && d.cards.length) { setCards(d.cards.map((c: CardData) => ({ ...mk({}), ...c, id: uid() }))); if (d.back) setBack(d.back); if (d.deckName) setDeckName(d.deckName); setToast('Mazo cargado desde el enlace 🔗'); } } catch { /* enlace roto */ } }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'f' || e.key === 'F') setFlipped(f => !f);
+      if (e.key === 'n' || e.key === 'N') addCard();
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        const i = cards.findIndex(c => c.id === selId); const j = (i + (e.key === 'ArrowRight' ? 1 : -1) + cards.length) % cards.length;
+        setSelId(cards[j].id); setFlipped(false);
+      }
+      if (e.key === 'Escape') setPresenting(false);
+    };
+    window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const exportPdf = async () => {
+    const { jsPDF } = await import('jspdf');
+    const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    const hex = (h: string) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)] as const;
+    const drawCard = (c: CardData, x: number, y: number, side: 'front' | 'back') => {
+      const t = TEMPLATES[side === 'back' && !c.ownBack ? back.template : c.template];
+      const grad = t.bg.match(/#[0-9a-f]{6}/gi) ?? ['#7c3aed'];
+      const [r, g, b] = hex(grad[Math.min(1, grad.length - 1)]);
+      doc.setFillColor(r, g, b); doc.roundedRect(x, y, size.w, size.h, 3, 3, 'F');
+      if (side === 'back') {
+        const img = c.ownBack ? '' : back.image;
+        if (img) { try { doc.addImage(img, x, y, size.w, size.h); return; } catch { /* sigue con texto */ } }
+        doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.6);
+        doc.roundedRect(x + 4, y + 4, size.w - 8, size.h - 8, 3, 3, 'S');
+        doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(size.w / 3.2);
+        doc.text(c.ownBack ? c.backEmoji : back.emoji, x + size.w / 2, y + size.h / 2 - 2, { align: 'center' });
+        doc.setFontSize(Math.max(9, size.w / 5));
+        doc.text(doc.splitTextToSize(c.ownBack ? (c.backText || c.title) : back.text, size.w - 12), x + size.w / 2, y + size.h / 2 + size.w / 4.5, { align: 'center' });
+        return;
+      }
+      const [ir, ig, ib] = hex(t.ink); const [ar, ag, ab] = hex(t.accent.startsWith('#') ? t.accent : '#f59e0b');
+      doc.setFillColor(255, 255, 255); doc.roundedRect(x + 3, y + 3, size.w - 6, 9, 2, 2, 'F');
+      doc.setTextColor(ir, ig, ib); doc.setFont('helvetica', 'bold'); doc.setFontSize(Math.max(8, size.w / 6));
+      doc.text(doc.splitTextToSize(c.title, size.w - 18)[0] ?? '', x + 5, y + 9);
+      doc.setFillColor(ar, ag, ab); doc.circle(x + size.w - 8, y + 7.5, 4.2, 'F');
+      doc.setTextColor(255, 255, 255); doc.setFontSize(11); doc.text(String(c.cost), x + size.w - 8, y + 9.2, { align: 'center' });
+      const artY = y + 14, artH = size.h * 0.42;
+      doc.setFillColor(241, 245, 249); doc.roundedRect(x + 3, artY, size.w - 6, artH, 2, 2, 'F');
+      if (c.image) { try { doc.addImage(c.image, x + 3, artY, size.w - 6, artH); } catch { /* emoji abajo */ } }
+      else { doc.setFontSize(size.w / 2.4); doc.text(c.emoji || '🃏', x + size.w / 2, artY + artH / 2 + size.w / 7, { align: 'center' }); }
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(x + 3, artY + artH + 2, size.w - 6, 7, 2, 2, 'F');
+      doc.roundedRect(x + 3, artY + artH + 11, size.w - 6, size.h - artH - 28, 2, 2, 'F');
+      doc.setTextColor(ir, ig, ib); doc.setFont('helvetica', 'bolditalic'); doc.setFontSize(Math.max(7, size.w / 8));
+      doc.text(doc.splitTextToSize(c.subtitle, size.w - 10)[0] ?? '', x + 5, artY + artH + 6.8);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(Math.max(7, size.w / 7.5));
+      doc.text(doc.splitTextToSize(c.text, size.w - 10), x + 5, artY + artH + 16);
+    };
+    const marks = (x: number, y: number) => {
+      if (!cfg.cutMarks) return;
+      doc.setDrawColor(120, 120, 120); doc.setLineWidth(0.2);
+      const L = 4;
+      [[x, y, -1, -1], [x + size.w, y, 1, -1], [x, y + size.h, -1, 1], [x + size.w, y + size.h, 1, 1]].forEach(([cx, cy, dx, dy]) => {
+        doc.line(cx + dx * 1.5, cy, cx + dx * (1.5 + L), cy); doc.line(cx, cy + dy * 1.5, cx, cy + dy * (1.5 + L));
+      });
+    };
+    let first = true;
+    for (let s = 0; s < sheets; s++) {
+      const chunk = printCards.slice(s * perSheet, (s + 1) * perSheet);
+      (['front', 'back'] as const).forEach(side => {
+        if (!first) doc.addPage(); first = false;
+        chunk.forEach((c, i) => { const p = posFor(i, side); drawCard(c, p.x, p.y, side); marks(p.x, p.y); });
+      });
+    }
+    doc.save(`${deckName.replace(/\s+/g, '-').toLowerCase() || 'creatumazo'}.pdf`);
+    setToast('PDF descargado 🖨️ Imprímelo a doble cara, girando por el borde largo, al 100%.');
+  };
+
+  const share = async () => {
+    const url = 'https://atuch17.github.io/CreaTuMazo/';
+    try { if (navigator.share) await navigator.share({ title: 'CreaTuMazo', text: 'Diseña tu propio juego de cartas e imprímelo en casa 🃏', url }); else { await navigator.clipboard.writeText(url); setToast('Enlace copiado 📋'); } }
+    catch { /* cancelado */ }
+  };
+
+  if (!card) return null;
+  return (
+    <div className="app" style={{ fontFamily: font === 'serif' ? 'Georgia,serif' : font === 'mono' ? 'ui-monospace,monospace' : font === 'round' ? '"Comic Sans MS","Chalkboard SE",system-ui' : undefined }}>
+      <header className="top">
+        <div>
+          <h1>🃏 CreaTuMazo</h1>
+          <p>Diseña tu juego de cartas, gíralo en 3D e imprímelo en casa.</p>
+        </div>
+        <div className="top-actions">
+          <button className="btn ghost" onClick={undo} title="Ctrl+Z">↩️ Deshacer</button>
+          <button className="btn ghost" onClick={() => { setPresentIdx(Math.max(0, cards.findIndex(c => c.id === card.id))); setPresentFlip(false); setPresenting(true); }}>▶️ Presentar mazo</button>
+          <button className="btn ghost" onClick={share}>Compartir</button>
+          <button className="btn primary" onClick={exportPdf} disabled={!fits}>⬇️ Descargar PDF para imprimir</button>
+        </div>
+      </header>
+      {warn && <div className="warn">{warn}</div>}
+      {toast && <div className="toast" role="status" aria-live="polite">{toast}</div>}
+
+      <main className="layout">
+        <section className="panel editor" aria-label="Editor de cartas">
+          <label className="field"><span>Nombre del mazo</span>
+            <input value={deckName} onChange={e => setDeckName(e.target.value)} maxLength={60} /></label>
+          <p className="hint">{savedAt ? '💾 Guardado automáticamente a las ' + savedAt : '💾 Se guarda solo en tu navegador'}</p>
+          <label className="field"><span>Buscar carta</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="dragón, pato, croqueta…" /></label>
+          <div className="gallery" aria-label="Cartas del mazo">
+            {cards.filter(c => (c.title + c.subtitle + c.text).toLowerCase().includes(query.toLowerCase())).map(c => (
+              <button key={c.id} className={'thumb' + (c.id === card.id ? ' sel' : '')} onClick={() => { setSelId(c.id); setFlipped(false); }} title={c.title}>
+                <CardFace card={c} back={back} side="front" small />
+              </button>
+            ))}
+            <button className="thumb add" onClick={addCard} aria-label="Añadir carta">＋</button>
+          </div>
+          <div className="row wrap">
+            <button className="btn" onClick={addCard}>＋ Añadir</button>
+            <button className="btn" onClick={dupCard}>⧉ Duplicar</button>
+            <button className="btn" onClick={() => move(-1)} aria-label="Mover antes">←</button>
+            <button className="btn" onClick={() => move(1)} aria-label="Mover después">→</button>
+            <button className="btn danger" onClick={delCard} disabled={cards.length <= 1}>🗑 Borrar</button>
+          </div>
+          <div className="row wrap">
+            <button className="btn" onClick={randomCard}>🎲 Carta sorpresa</button>
+            <button className="btn ghost" onClick={exportJson}>⬇️ Exportar mazo</button>
+            <button className="btn ghost" onClick={() => importRef.current?.click()}>⬆️ Importar</button>
+            <button className="btn ghost" onClick={shareDeck}>🔗 Compartir mazo</button>
+            <input ref={importRef} type="file" accept="application/json" hidden onChange={e => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = ''; }} />
+          </div>
+          <p className="hint">{cards.length} diseños · {printCards.length} cartas impresas · {sheets} folio{sheets > 1 ? 's' : ''} a doble cara ({sheets * 2} páginas)</p>
+
+          <label className="field"><span>Título</span><input value={card.title} onChange={e => patch({ title: e.target.value })} maxLength={40} /></label>
+          <div className="row">
+            <label className="field grow"><span>Tipo / subtítulo</span><input value={card.subtitle} onChange={e => patch({ subtitle: e.target.value })} maxLength={40} /></label>
+            <label className="field cost"><span>Coste</span><input value={card.cost} onChange={e => patch({ cost: e.target.value })} maxLength={3} /></label>
+            <label className="field cost"><span>Emoji</span><input value={card.emoji} onChange={e => patch({ emoji: e.target.value })} maxLength={4} /></label>
+          </div>
+          <label className="field"><span>Texto de la carta</span>
+            <textarea value={card.text} onChange={e => patch({ text: e.target.value })} rows={3} maxLength={220} /></label>
+          <div className="field"><span>Plantilla</span>
+            <div className="row wrap">{(Object.keys(TEMPLATES) as TemplateId[]).map(id => (
+              <button key={id} className={'chip' + (card.template === id ? ' sel' : '')} style={{ background: TEMPLATES[id].bg }} onClick={() => patch({ template: id })}>{TEMPLATES[id].name}</button>
+            ))}</div></div>
+          <div className="row">
+            <label className="field grow"><span>Rareza</span>
+              <select value={card.rarity ?? 'comun'} onChange={e => patch({ rarity: e.target.value as Rarity })}>
+                <option value="comun">Común</option><option value="rara">★ Rara</option><option value="epica">★★ Épica</option><option value="legendaria">★★★ Legendaria (brillo holográfico)</option>
+              </select></label>
+            <label className="field cost"><span>Copias</span><input type="number" min={1} max={20} value={card.qty ?? 1} onChange={e => patch({ qty: Math.min(20, Math.max(1, Number(e.target.value) || 1)) })} /></label>
+            <label className="field cost"><span>Color coste</span><input type="color" value={card.accent || '#f59e0b'} onChange={e => patch({ accent: e.target.value })} /></label>
+          </div>
+          <label className="field"><span>Fuente del mazo</span>
+            <select value={font} onChange={e => setFont(e.target.value)}>
+              <option value="system">Moderna</option><option value="serif">Clásica (serif)</option><option value="round">Redonda y divertida</option><option value="mono">Máquina de escribir</option>
+            </select></label>
+          <div className="row wrap">
+            <button className="btn" onClick={() => fileRef.current?.click()}>🖼️ Subir imagen a la carta</button>
+            {card.image && <button className="btn ghost" onClick={() => patch({ image: '' })}>Quitar imagen</button>}
+            <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; if (f) readImage(f, url => patch({ image: url })); e.target.value = ''; }} />
+          </div>
+
+          <h2>Dorso de las cartas</h2>
+          <label className="check"><input type="checkbox" checked={card.ownBack} onChange={e => patch({ ownBack: e.target.checked })} /> Esta carta lleva su propio dorso</label>
+          {card.ownBack ? (
+            <div className="row">
+              <label className="field grow"><span>Texto del dorso</span><input value={card.backText} onChange={e => patch({ backText: e.target.value })} maxLength={40} placeholder={card.title} /></label>
+              <label className="field cost"><span>Emoji</span><input value={card.backEmoji} onChange={e => patch({ backEmoji: e.target.value })} maxLength={4} /></label>
+            </div>
+          ) : (<>
+            <div className="row">
+              <label className="field grow"><span>Texto del dorso común</span><input value={back.text} onChange={e => setBack({ ...back, text: e.target.value })} maxLength={40} /></label>
+              <label className="field cost"><span>Emoji</span><input value={back.emoji} onChange={e => setBack({ ...back, emoji: e.target.value })} maxLength={4} /></label>
+            </div>
+            <div className="row wrap">{(Object.keys(TEMPLATES) as TemplateId[]).map(id => (
+              <button key={id} className={'chip' + (back.template === id ? ' sel' : '')} style={{ background: TEMPLATES[id].bg }} onClick={() => setBack({ ...back, template: id })}>{TEMPLATES[id].name}</button>
+            ))}</div>
+            <div className="row wrap">
+              <button className="btn" onClick={() => backFileRef.current?.click()}>🖼️ Imagen para el dorso</button>
+              {back.image && <button className="btn ghost" onClick={() => setBack({ ...back, image: '' })}>Quitar</button>}
+              <input ref={backFileRef} type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; if (f) readImage(f, url => setBack({ ...back, image: url })); e.target.value = ''; }} />
+            </div>
+          </>)}
+        </section>
+
+        <section className="panel stage" aria-label="Vista 3D y folio">
+          <div className="flip-wrap">
+            <button className={'flip' + (flipped ? ' flipped' : '')} onClick={() => setFlipped(f => !f)} aria-label={flipped ? 'Ver el frente de la carta' : 'Girar la carta para ver el dorso'}>
+              <span className="flip-inner">
+                <span className="flip-side front"><CardFace card={card} back={back} side="front" /></span>
+                <span className="flip-side backside"><CardFace card={card} back={back} side="back" /></span>
+              </span>
+            </button>
+            <p className="hint center">👆 Toca la carta para girarla y ver {flipped ? 'el frente' : 'el dorso'}</p>
+          </div>
+
+          <h2>Tu folio A4</h2>
+          <div className="controls">
+            <label className="field"><span>Cartas por folio</span>
+              <select value={`${cfg.cols}x${cfg.rows}`} onChange={e => { const [c, r] = e.target.value.split('x').map(Number); setCfg({ ...cfg, cols: c, rows: r }); }}>
+                <option value="3x3">9 cartas (3×3)</option><option value="2x4">8 cartas (2×4)</option>
+                <option value="3x2">6 cartas (3×2)</option><option value="2x2">4 cartas (2×2)</option><option value="4x4">16 cartas (4×4)</option>
+              </select></label>
+            <label className="field"><span>Tamaño de carta</span>
+              <select value={cfg.size} onChange={e => setCfg({ ...cfg, size: e.target.value as PrintCfg['size'] })}>
+                {Object.entries(SIZES).map(([id, s]) => <option key={id} value={id}>{s.name}</option>)}
+              </select></label>
+            <label className="field"><span>Hueco para recortar: {cfg.gap} mm</span>
+              <input type="range" min={0} max={12} step={1} value={cfg.gap} onChange={e => setCfg({ ...cfg, gap: Number(e.target.value) })} /></label>
+            <label className="check"><input type="checkbox" checked={cfg.margin} onChange={e => setCfg({ ...cfg, margin: e.target.checked })} /> Dejar margen alrededor</label>
+            <label className="check"><input type="checkbox" checked={cfg.cutMarks} onChange={e => setCfg({ ...cfg, cutMarks: e.target.checked })} /> Marcas de corte</label>
+            <div className="row" role="group" aria-label="Cara del folio">
+              <button className={'btn' + (sheetSide === 'front' ? ' primary' : '')} onClick={() => setSheetSide('front')}>Frente</button>
+              <button className={'btn' + (sheetSide === 'back' ? ' primary' : '')} onClick={() => setSheetSide('back')}>Dorso (espejado)</button>
+            </div>
+          </div>
+          {!fits && <div className="warn">⚠️ Con ese tamaño y hueco, las cartas no caben en un A4. Reduce el hueco, el tamaño o las cartas por folio.</div>}
+          <div className="sheet" aria-label={`Vista previa del folio, ${sheetSide === 'front' ? 'frente' : 'dorso'}`}>
+            {sheetCards.map((c, i) => {
+              const p = posFor(i, sheetSide);
+              return (
+                <div key={c.id} className="sheet-card" style={{ left: `${p.x / 210 * 100}%`, top: `${p.y / 297 * 100}%`, width: `${size.w / 210 * 100}%`, height: `${size.h / 297 * 100}%` }}>
+                  <CardFace card={c} back={back} side={sheetSide} small />
+                  {cfg.cutMarks && <span className="cut" aria-hidden="true" />}
+                </div>
+              );
+            })}
+          </div>
+          <p className="hint">🖨️ Al imprimir el PDF: <strong>doble cara, girando por el borde largo, tamaño real (100%)</strong>. El dorso ya va espejado para que cada dorso caiga detrás de su carta. Recorta por las marcas… ¡y a jugar!</p>
+          <div className="row wrap">
+            <button className="btn ghost" onClick={alignmentPdf}>🎯 Test de alineación</button>
+            <button className="btn ghost" onClick={tuckBoxPdf}>📦 Caja para el mazo</button>
+            <label className="field cost"><span>€/folio</span><input type="number" step="0.01" min={0} value={paperPrice} onChange={e => setPaperPrice(Number(e.target.value) || 0)} /></label>
+          </div>
+          <p className="hint">🧾 Necesitas {sheets} folio{sheets > 1 ? 's' : ''} A4 (mejor cartulina de 250-300 g). Coste aprox. en papel: {(sheets * paperPrice).toFixed(2).replace('.', ',')} €. Atajos: ←/→ cambiar carta · F girar · N nueva · Ctrl+Z deshacer.</p>
+          <button className="btn primary big" onClick={exportPdf} disabled={!fits}>⬇️ Descargar PDF ({sheets * 2} páginas: frente y dorso)</button>
+        </section>
+      </main>
+      {presenting && cards[presentIdx] && (
+        <div className="present" role="dialog" aria-label="Presentación del mazo">
+          <button className="btn ghost present-close" onClick={() => setPresenting(false)}>✕ Salir (Esc)</button>
+          <button className={'flip present-card' + (presentFlip ? ' flipped' : '')} onClick={() => setPresentFlip(f => !f)} aria-label="Girar carta">
+            <span className="flip-inner">
+              <span className="flip-side front"><CardFace card={cards[presentIdx]} back={back} side="front" /></span>
+              <span className="flip-side backside"><CardFace card={cards[presentIdx]} back={back} side="back" /></span>
+            </span>
+          </button>
+          <div className="row present-nav">
+            <button className="btn" onClick={() => { setPresentIdx((presentIdx - 1 + cards.length) % cards.length); setPresentFlip(false); }}>← Anterior</button>
+            <span>{presentIdx + 1} / {cards.length} · toca la carta para girarla</span>
+            <button className="btn" onClick={() => { setPresentIdx((presentIdx + 1) % cards.length); setPresentFlip(false); }}>Siguiente →</button>
+          </div>
+        </div>
+      )}
+      <footer>Hecho con CreaTuMazo · Tu mazo se guarda en este navegador, sin cuentas ni servidores.</footer>
+    </div>
+  );
+}
